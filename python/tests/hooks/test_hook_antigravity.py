@@ -175,3 +175,112 @@ def test_dispatcher_runs_stdlib_only_and_fails_open_on_bad_json(repo: Path):
     )
     assert bad.returncode == 0
     assert json.loads(bad.stdout) == {}
+
+
+def test_normalize_payload_forwards_subagent_identifiers_and_bars_hold_lift_and_merge(workspace: Path):
+    folder = workspace / "ag_logs"
+    folder.mkdir(parents=True)
+    transcript = folder / "transcript.jsonl"
+    now_stamp = "2099-01-01T00:00:00.000Z"  # only testing agent_id/agent_type bar before transcript lookup
+    transcript.write_text(
+        json.dumps(
+            {
+                "step_index": 1,
+                "source": "USER_" + "EXPLICIT",
+                "type": "USER_INPUT",
+                "created_at": now_stamp,
+                "content": "<USER_REQUEST>lift S-hold on #7</USER_REQUEST>",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    for extra in (
+        {"agentId": "worker-1"},
+        {"subagentId": "sub-1"},
+        {"parentConversationId": "parent-conv"},
+        {"isSubagent": True},
+        {"agentType": "godot-engineer"},
+        {"subagentType": "blender-artist"},
+        {"agentName": "shepherd"},
+    ):
+        norm = ag_dispatch.normalize_payload(
+            {"hookEventName": "PreToolUse", "cwd": str(workspace), "conversationId": "conv-2", **extra}
+        )
+        assert norm.get("agent_id") or norm.get("agent_type"), extra
+        ans = ag_dispatch.answer(
+            {
+                "hookEventName": "PreToolUse",
+                "cwd": str(workspace),
+                "conversationId": "conv-2",
+                "transcriptPath": str(transcript),
+                "toolCall": {
+                    "id": "tc-1",
+                    "name": "run_command",
+                    "args": {"CommandLine": "gh pr edit 7 --remove-label S-hold"},
+                },
+                **extra,
+            },
+            CONFIG,
+        )
+        assert ans.get("decision") == "deny", extra
+        assert "only by the maintainer" in ans.get("reason", ""), extra
+
+    merge_denied = ag_dispatch.answer(
+        {
+            "hookEventName": "PreToolUse",
+            "cwd": str(workspace),
+            "conversationId": "conv-2",
+            "parentConversationId": "parent-conv",
+            "toolCall": {"id": "tc-2", "name": "run_command", "args": {"CommandLine": "gh pr merge 7 --squash"}},
+        },
+        CONFIG,
+    )
+    assert merge_denied.get("decision") == "deny"
+    assert "task agent" in merge_denied.get("reason", "")
+
+
+def test_pre_tool_use_allows_coordinator_hold_lift_from_antigravity_transcript(workspace: Path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from hook_support import patch
+
+    patch(monkeypatch, "held", lambda target, repo, cwd: str(target) == "7")
+    patch(monkeypatch, "origin_repo", lambda cwd: "Ryubara/gdstudio")
+
+    folder = workspace / "ag_logs"
+    folder.mkdir(parents=True)
+    transcript = folder / "transcript.jsonl"
+    now_stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    entries = [
+        {
+            "step_index": 1,
+            "source": "MODEL",
+            "type": "PLANNER_RESPONSE",
+            "created_at": now_stamp,
+            "content": "Ready and waiting on S-hold: #7.",
+        },
+        {
+            "step_index": 2,
+            "source": "USER_" + "EXPLICIT",
+            "type": "USER_INPUT",
+            "created_at": now_stamp,
+            "content": "<USER_REQUEST>\nYou have my permission to remove S-hold on everything waiting\n</USER_REQUEST>",
+        },
+    ]
+    transcript.write_text("\n".join(json.dumps(e) for e in entries) + "\n", encoding="utf-8")
+
+    payload = {
+        "hookEventName": "PreToolUse",
+        "cwd": str(workspace),
+        "conversationId": "conv-coord",
+        "transcriptPath": str(transcript),
+        "toolCall": {
+            "id": "tc-lift",
+            "name": "run_command",
+            "args": {"CommandLine": "gh pr edit 7 --remove-label S-hold"},
+        },
+    }
+    assert ag_dispatch.answer(payload, CONFIG) == {}
+    # Single-use: a second lift from the same approving timestamp is denied.
+    assert ag_dispatch.answer(payload, CONFIG).get("decision") == "deny"

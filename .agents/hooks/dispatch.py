@@ -102,6 +102,21 @@ def normalize_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "transcript_path": str(payload.get("transcriptPath") or ""),
         "stop_hook_active": bool(payload.get("continuationActive", False)),
     }
+    agent_id = (
+        payload.get("agentId")
+        or payload.get("subagentId")
+        or payload.get("parentConversationId")
+        or payload.get("agent_id")
+    )
+    if agent_id:
+        out["agent_id"] = str(agent_id)
+    elif payload.get("isSubagent"):
+        out["agent_id"] = str(payload.get("conversationId") or "subagent")
+    agent_type = (
+        payload.get("agentType") or payload.get("subagentType") or payload.get("agentName") or payload.get("agent_type")
+    )
+    if agent_type:
+        out["agent_type"] = str(agent_type)
     tool_call = payload.get("toolCall")
     if isinstance(tool_call, dict):
         tool_name, tool_input = _normalize_tool(tool_call)
