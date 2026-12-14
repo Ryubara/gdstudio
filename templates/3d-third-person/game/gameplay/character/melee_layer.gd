@@ -72,6 +72,21 @@ static func first_clip(hold: WeaponDef) -> StringName:
 	return hold.blow_clips()[0]
 
 
+## Updates the melee clip node in place when the held weapon changes and aborts any active blow
+## (gdstudio #1607).
+func update_weapon(animation: CharacterAnimation) -> void:
+	var tree := animation.tree if animation != null else null
+	if _playing and tree != null and tree.tree_root != null:
+		tree.set(_P_REQUEST, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	_playing = false
+	_seen = false
+	_blow_aim = false
+	if _clip_node == null:
+		return
+	var first := first_clip(animation.held_definition())
+	_clip_node.animation = first if first != &"" else animation.idle_clip
+
+
 ## Plays blow `blow` of the held weapon's clips (its category's, `WeaponDef.blow_clips()`) on
 ## `animation`'s tree at their speed; nothing when it has none or the player lacks the clip.
 func play(blow: int, animation: CharacterAnimation) -> void:
