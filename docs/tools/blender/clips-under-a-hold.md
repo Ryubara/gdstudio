@@ -105,6 +105,14 @@ glb back](export.md#reimport)).
   another way, and each bone is keyed in its parent), while every test of the hands on the rifle still passed,
   because the hold moves the arms. Only the own-arms test saw it. **Seen:** gdstudio #1267, 2026-11-12 (fix:
   `BASE_CLIP`, `library_pose()`'s steadiest frame, `base` in `rifle_clips.json`; 0.9 mm).
+- **Approach:** When a pose a clip joins changes (the rifle idle under the rifle's blows), rebuild every clip that
+  joins it in the same change, and re-key by the idle's move: the way back follows the idle in full, the contact
+  half of it (the target stays where it was), and a collarbone the new idle raises is keyed down against it.
+  **Watch out for:** the blows key the rifle in the character's space but leave and rejoin the idle, so after #1399
+  raised the idle's grip 76 mm (and the left collarbone with the hold's reach) the left arm locked and stood 3 to
+  19 mm short of the hand guard on the way back and nothing could be rebuilt; no check ran the melee build, and
+  moving every key by the full 76 mm put the stroke's dropped butt 27 mm into the right upper arm. **Seen:**
+  gdstudio #1493, 2026-11-13 (`RIFLE_BLOWS`; all nine variants pass, the contact 38 mm higher).
 - **Approach:** When the hold a build mirrors changes on `main`, port every step of its diff that moves the weapon
   or a bone, build, and read what the search solved and where the weapon ended before any test; a state the hold
   settles over frames (the push) is worked out to its settled value. **Watch out for:** after the hold gained the
@@ -227,3 +235,11 @@ entries, folded in from that pull request's `held-weapon-clips.md`, follow the a
   live reload read the left hand 14 mm and the magazine 28 mm under the floor; the base build had stopped keying
   twist bones, so the reload's join check read 127 degrees between its turned twist bones and the file's rests.
   **Seen:** gdstudio #1185 (PR #1265), 2026-11-12, after #1323 (`--idle prone_form_<body>.glb`, `rig.extra`).
+- **Approach:** When a clip moves the weapon a hold follows, move the clip's own free arm with it wherever the hold
+  blends that arm with the clip's (handing it over, taking it back), and bring a hand to a place under the weapon up
+  the hold's own line from below. **Watch out for:** the reworked pistol reload brought the gun 11 cm toward the
+  middle while the clip's left hand stayed where the library had it, so as the hold handed the hand over at 0.094 the
+  thumb went 2.2 mm into the frame; and a straight way from the belt to under the magazine put the new magazine 3.8
+  mm into the pistol at 0.35, where the hold blends the two; only the hold's tests (`test_pistol_hold.gd`,
+  `test_reload_magazine.gd`) saw either, since the build leaves out the arm the hold owns. **Seen:** gdstudio #1584,
+  2026-11-17 (`RIDE_UNTIL`, `DEEP` in `build_pistol_reload.py`).

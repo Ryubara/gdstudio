@@ -92,6 +92,10 @@ BUILDS = {
     "fixed": ("fixed/build_fixed_clips.py", []),
     "melee": ("melee/build_melee.py", []),
     "pistol_rack": ("pistol/build_pistol_rack.py", ["--out", ANIM / "pistol/pistol_rack.glb"]),
+    "pistol_reload": (
+        "pistol/build_pistol_reload.py",
+        ["--out", ANIM / "pistol/pistol_reload.glb", "--report", ANIM / "pistol/pistol_reload.json"],
+    ),
     # The limb measure's reports that no build writes: one a prone file, and the vault's Quaternius pair.
     "overlap_prone": ("limb_overlap.py", overlap(P / "prone.glb", [FEMALE], P / "prone_overlap.json")),
     "overlap_prone_male": ("limb_overlap.py", overlap(P / "prone_male.glb", [MALE], P / "prone_male_overlap.json")),
@@ -110,9 +114,7 @@ BUILDS = {
 }
 # Builds that cannot make their committed files today, each with the issue that fixes it: skipped unless named in
 # `--only`, and printed, so the gap stays in sight. Take a build off when its issue lands.
-KNOWN = {
-    "melee": "kit #1493: the build fails its rifle checks since #1399 changed the rifle clips and the torso skin",
-}
+KNOWN = {}
 # Builds whose files only Windows makes again (the committed files were built there): skipped elsewhere unless named in
 # `--only`. Blender's floats differ in the last bit between platforms, and this build's search for a pose turns that
 # into another pose: on Linux its aim and shot clips come out up to 0.007 apart in a bone's rotation (kit #1481).

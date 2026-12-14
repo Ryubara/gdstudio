@@ -17,7 +17,7 @@ import pytest
 
 KIT = Path(__file__).resolve().parents[2]
 FIXTURE_TEMPLATES = Path(__file__).parent / "fixtures" / "new_game_templates"
-KIT_FOLDERS = ("godot/addons", ".claude/agents", ".github/scripts", ".github/workflows")
+KIT_FOLDERS = ("godot/addons", ".claude/agents", ".agents/agents", ".github/scripts", ".github/workflows")
 KIT_FILES = ("workspace.toml", "tools.toml", ".pre-commit-config.yaml")
 GITHUB_KIT_FILES = (".github/conventions.yml", ".github/pull_request_template.md")
 _IGNORE = shutil.ignore_patterns(".godot", "__pycache__")

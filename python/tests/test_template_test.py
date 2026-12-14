@@ -419,7 +419,14 @@ def test_the_real_new_game_makes_the_game_from_the_working_tree(tmp_path, real, 
     }.items():
         monkeypatch.setenv(key, value)
     copy = tmp_path / "wholekit"
-    for rel in ("templates/repo", "templates/game", "templates/3d-blank", ".claude/agents", ".github/scripts"):
+    for rel in (
+        "templates/repo",
+        "templates/game",
+        "templates/3d-blank",
+        ".claude/agents",
+        ".agents/agents",
+        ".github/scripts",
+    ):
         shutil.copytree(KIT / rel, copy / rel, ignore=shutil.ignore_patterns(".godot", "__pycache__"))
     for rel in ("workspace.toml", "tools.toml", ".pre-commit-config.yaml", scripts.SCRIPT.as_posix()):
         (copy / rel).parent.mkdir(parents=True, exist_ok=True)
