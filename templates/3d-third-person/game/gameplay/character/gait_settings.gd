@@ -26,6 +26,12 @@ extends Resource
 @export var stretch := Vector2(0.8, 1.3)
 ## The slowest pace the first gait plays at on its own; below it the gait fades into the idle.
 @export_range(0.1, 1.0, 0.01) var slowest_pace := 0.5
+## The least time the drawn blend takes to cross a seam: two gaits whose stretched ranges meet with
+## no speeds between to blend them (the jog alone to 5.2 m/s, the sprint alone from 5.2). The
+## body's 28 m/s² crossed it in one tick and the pose went from the jog's to the sprint's at once,
+## a foot 0.28 m in a tick (gdstudio #1578). A blend with speeds of its own (the walk and the jog)
+## follows the speed as before. 0: a seam is crossed at once.
+@export_range(0.0, 0.5, 0.01, "suffix:s") var gait_change_time := 0.1
 
 @export_group("Transitions")
 ## Plays a start, a stop, a reversal, a pivot or a turn on the spot when the controller does one
@@ -34,11 +40,6 @@ extends Resource
 @export var transitions := true
 ## The clips for each transition, by gait and planting foot.
 @export var transition_clips: GaitTransitionSet
-## Degrees between where the body moves and where it is asked to: from this a moving body plays a
-## pivot, and from `reversal_angle` a reversal. A quarter turn of the keys (W to D, W+A to W+D) is
-## a steer under the lean, never a pivot (gdstudio #1565): the default is above 90.
-@export_range(10.0, 180.0, 1.0, "suffix:deg") var pivot_angle := 100.0
-@export_range(90.0, 180.0, 1.0, "suffix:deg") var reversal_angle := 135.0
 ## Degrees a standing body's facing must be asked to turn before it plays a turn on the spot.
 @export_range(10.0, 180.0, 1.0, "suffix:deg") var turn_angle := 50.0
 ## Below this ground speed the body is standing for the transitions (m/s).
@@ -46,12 +47,6 @@ extends Resource
 ## The fastest a turn on the spot's clip runs to catch up with the body, against its own pace
 ## (2 before gdstudio #1565: a half turn took 0.9 s after a body that turned in 0.15 s).
 @export_range(1.0, 8.0, 0.1) var transition_pace := 4.0
-## Seconds a reversal or a pivot is drawn over a body that steers itself (gdstudio #1565): the clip
-## from its plant (`TURN_LEAD` before its turn begins) to its turn's end, sped up to last this
-## long, the drawn body turned by the clip's own turn (`TurnLook`); the body's velocity and facing
-## answer the stick from the first tick. 1.0 to 1.6 s of each clip at their own pace.
-@export_range(0.05, 2.0, 0.01, "suffix:s") var turn_look_time := 0.3
-
 @export_group("Momentum blend")
 ## Starts each body state from the pose and the motion the last one left and lets the difference
 ## die away (`MomentumBlend`, a `SkeletonModifier3D`), in place of the state machine's cross-fade.
@@ -66,6 +61,10 @@ extends Resource
 ## The fastest a bone's motion is carried into the new state, in degrees a second: a pose that
 ## jumped (a teleport, a model swap) is not flung on.
 @export_range(0.0, 3600.0, 10.0, "suffix:deg/s") var momentum_speed_limit := 720.0
+## The half-life into the slide's exit: a slide let go while the body was still dropping starts
+## the exit part way up its rise, and the drawn body's difference from it, gone in 0.05 s halves,
+## moved the head 0.1 m a tick (gdstudio #1577).
+@export_range(0.01, 0.5, 0.005, "suffix:s") var slide_exit_half_life := 0.12
 
 @export_group("Lean")
 ## Leans the body into its acceleration and its turns, from the lean poses (`lean_clips`) added
@@ -110,6 +109,25 @@ extends Resource
 ## inside its record's fall speeds; it hands over to the gait at the phase it ends on.
 @export var run_land_clip: StringName = CharacterClips.LAND_TO_JOG
 @export_range(0.0, 12.0, 0.05, "suffix:m/s") var run_land_speed := 2.5
+
+@export_group("Stance changes")
+## Draws a crouch and a stand at rest with their own clips, carried over the body (no cross-fade:
+## the momentum blend takes the drawn pose in and out), and goes on from getting up (which ends
+## crouched) into the stand's clip (`StanceAnimation`, gdstudio #1576). A moving body, and any move,
+## jump or slide asked for during the clip, changes stance by the momentum blend alone. Off, every
+## crouch and stand is the momentum blend (the template before #1576).
+@export var stance_clips := true
+## The clip a body at rest crouches with: from the idle's first pose to the crouch idle's.
+@export var stand_to_crouch_clip: StringName = CharacterClips.STAND_TO_CROUCH
+## The clip a body at rest stands up with: from the crouch idle's first pose to the idle's.
+@export var crouch_to_stand_clip: StringName = CharacterClips.CROUCH_TO_STAND
+## How long the crouch's clip is drawn (its own pace: 0.67 s, its drop at 0.54 of gravity; at
+## 0.5 s it drops at 0.96, and shorter asks more than a fall). The capsule is down in the tuning's
+## `crouch_time` (0.2 s) whatever this is: only the look takes longer.
+@export_range(0.1, 2.0, 0.01, "suffix:s") var stand_to_crouch_time := 0.5
+## How long the stand's clip is drawn (its own pace: 0.53 s, its rise stopping at 0.94 of gravity;
+## shorter throws the body up past standing).
+@export_range(0.1, 2.0, 0.01, "suffix:s") var crouch_to_stand_time := 0.53
 
 @export_group("Helper bones")
 ## Blends the clips' tracks of the rig's helper bones (the `ik_` foot and hand targets), which

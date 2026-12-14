@@ -298,6 +298,11 @@ headless Chrome on a workstation, and the hit zones bench ran with `--run` (gdst
   turning it off saved 34 (warm data, an early return the first run made possible); each span's clock read is a call
   into JavaScript (about a microsecond); one round each moved a row 5 to 10 microseconds. **Seen:** gdstudio #1347,
   2026-11-12 (the kept game in the temporary folder was gone between two exports).
+- **Approach:** Before costing a hold change in Chrome, check the bench draws it: `gait_cost.tscn`'s players carry no
+  weapon, and `hold_cost.tscn` plays clips in place with no gait; until a gait bench carries one, cost the steady
+  state with `hold_cost`'s walk runs and say in the pull request that the gait's turns, starts and stops are
+  unmeasured. **Watch out for:** the gait bench read no change for the pistol carry's steady arm because its weight
+  was zero on every player. **Seen:** gdstudio #1577 (PR #1582), 2026-11-17.
 - **Approach:** In a before and after of two builds, swap which build runs first in each round (A B, then B A), and
   read the median of the rounds. When the bench's own probe takes the pair of runs to compare as an argument (the
   fourth of `gait_cost.py`: `off,on` by default, `lean_off,on` for the lean alone), compare one part in one build
@@ -325,3 +330,11 @@ headless Chrome on a workstation, and the hit zones bench ran with `--run` (gdst
   the gun, bit for bit, in 99 to 100 % of frames, so a push that gave back the last one for the same inputs saved 5
   and 12 microseconds a character at the ready and the low ready on the desktop, while every idle and walk clip worked
   it out every frame. **Seen:** gdstudio #1490, 2026-11-14 (the skip was dropped).
+- **Approach:** When a bench's whole-frame figure is a difference of two runs (`gait_cost.py`'s `on` less `off`),
+  time its parts in the web build instead: spans in the kept game, the same spans in every build compared, and an
+  `AnimationTree` timed by setting its `callback_mode_process` to manual and calling `advance()` inside a span. Then
+  read each part's `on` less `off` over three rounds or more. **Watch out for:** the gait bench's difference moved
+  10 to 40 microseconds a character between rounds on a shared machine while each part held within 2, and a clock
+  read costs about a microsecond in Chrome, so a build with eight spans inside its transitions read 5 microseconds
+  dearer there than a build with none. **Seen:** gdstudio #1569, 2026-11-15 (the first comparison had spans inside
+  only the branch's script).

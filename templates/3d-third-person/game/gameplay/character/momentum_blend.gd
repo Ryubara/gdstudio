@@ -25,7 +25,9 @@ extends SkeletonModifier3D
 ## (gdstudio #1416). Nothing while an action clip covers the whole body
 ## (`CharacterAnimation.is_acting(true)`): the action cross-fades in the tree, unless it came in
 ## carried (`CharacterAnimation.is_action_carried()`: lying down and getting up, whose clip shows at
-## once and whose jump from the drawn pose this blend takes, gdstudio #1568).
+## once and whose jump from the drawn pose this blend takes, gdstudio #1568). A carried clip's
+## start, its end and its stop are changes too (`ActionLayer.carried_key()`): the clip hands its
+## last drawn pose to the state under it as it took the first (gdstudio #1576).
 
 ## Parts of the bone names it leaves to the clip alone.
 const SKIPPED: Array[String] = [
@@ -37,7 +39,7 @@ const SETTLE_FRAMES := 3
 
 ## The node whose body state it follows (`CharacterGait.pose_key()`).
 var animation: CharacterAnimation
-## Seconds in which the difference halves.
+## Seconds in which the difference halves (a state may ask for more: `CharacterGait.half_life()`).
 var half_life := 0.05
 ## The fastest a bone's turn is carried over, in radians a second.
 var speed_limit := deg_to_rad(720.0)
@@ -59,6 +61,8 @@ var _pelvis_j0 := Vector3.ZERO
 var _t := 0.0
 var _blending := false
 var _settle := 0
+# The half-life of the blend under way.
+var _half := 0.05
 
 
 ## True while a difference is dying away.
@@ -91,11 +95,18 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _count != skeleton.get_bone_count():
 		_forget()
 		_follow(skeleton)
-	var key: Variant = animation.gait.pose_key(animation)
+	var pose := animation.gait.pose_key(animation)
+	var key := Vector3i(pose.x, pose.y, animation.actions.carried_key())
 	if key != _key and _seen >= 2:
 		_settle = SETTLE_FRAMES + animation.gait.extra_settle(animation)
 	_key = key
-	if animation.is_acting(true) and not animation.is_action_carried():
+	# Read only while a start or a blend is under way: otherwise there is nothing to stop, and the
+	# tree's action parameter is the dearest read of the frame (gdstudio #1569).
+	if (
+		(_settle > 0 or _blending)
+		and animation.is_acting(true)
+		and not animation.is_action_carried()
+	):
 		# The action's own cross-fade covers the body, and the clip moves fast (a vault's hands):
 		# a start then would hold its motion back and lift a planted hand off its place.
 		_settle = 0
@@ -112,6 +123,7 @@ func _begin(skeleton: Skeleton3D, delta: float) -> void:
 	_bones.clear()
 	_x0.clear()
 	_j0.clear()
+	_half = maxf(half_life, animation.gait.half_life(animation))
 	var y := _damping()
 	var limit := speed_limit if animation.gait.carries_speed(animation) else 0.0
 	for slot in _followed.size():
@@ -148,7 +160,7 @@ func _apply(skeleton: Skeleton3D, delta: float) -> void:
 	if _pelvis >= 0:
 		var moved := (_pelvis_x0 + _pelvis_j0 * _t) * decay
 		skeleton.set_bone_pose_position(_pelvis, skeleton.get_bone_pose_position(_pelvis) + moved)
-	if _t > 8.0 * half_life:
+	if _t > 8.0 * _half:
 		_blending = false
 
 
@@ -186,7 +198,7 @@ func _forget() -> void:
 
 
 func _damping() -> float:
-	return 2.0 * log(2.0) / maxf(half_life, 0.001)
+	return 2.0 * log(2.0) / maxf(_half, 0.001)
 
 
 # `turn` as an axis times its angle (radians), the short way round.
