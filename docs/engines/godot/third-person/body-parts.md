@@ -168,8 +168,8 @@ one small `HitRecord` is all a network sends. [Hit zones](../third-person-hits.m
 
 ## Ragdoll {#ragdoll-part}
 
-**Where:** `gameplay/character/character_ragdoll.gd`, `ragdoll_braces.gd`, `ragdoll_pool.gd`, `Character.die()` /
-`revive()`
+**Where:** `gameplay/character/character_ragdoll.gd`, `ragdoll_joints.gd`, `ragdoll_rig.gd`, `ragdoll_braces.gd`,
+`ragdoll_pool.gd`, `Character.die()` / `revive()`
 
 Death as a hybrid: an animated capsule while alive, physical bones generated on the model's skeleton (or taken from a
 pool of sets made after the level loads) on the first death, a blend back on getting up. Y or the `ragdoll` checkbox;
