@@ -29,6 +29,11 @@ var _count := -1
 # True until the next frame it draws after it was off (made, or weighed to nothing): the carry
 # starts again from the clip's arm. Not counted in frames: a throttled character draws every few.
 var _fresh := true
+# Blend weight in [0, 1], applied in code rather than through `SkeletonModifier3D.influence`:
+# changing `influence` from 0 to a fractional value in Godot 4.7 dropped the next modifier's
+# (`HoldGrip`'s) `swing_out` on `upperarm_r` for one update (a 7.6-8.1 cm inward hand snap on
+# every start from rest, PR #1572).
+var _weight := 0.0
 
 
 ## The modifier on `skeleton` for `numbers`, made in place of `made` (the last one, or null), right
@@ -45,7 +50,7 @@ static func attach(
 	steady.name = NAME
 	steady.settings = numbers
 	steady.active = false
-	steady.influence = 0.0
+	steady.influence = 1.0
 	skeleton.add_child(steady)
 	steady.keep_before(grip)
 	return steady
@@ -65,11 +70,10 @@ func keep_before(grip: Node) -> void:
 
 ## Sets the weight (0 off), written only when it changes, since the setters make the skeleton work.
 func weigh(weight: float) -> void:
-	if not is_equal_approx(influence, weight):
-		influence = weight
-	if active != (weight > 0.0):
-		active = weight > 0.0
-	if weight <= 0.0:
+	_weight = clampf(weight, 0.0, 1.0)
+	if active != (_weight > 0.0):
+		active = _weight > 0.0
+	if _weight <= 0.0:
 		_fresh = true
 
 
@@ -79,7 +83,7 @@ func _skeleton_changed(_old: Skeleton3D, _new: Skeleton3D) -> void:
 
 func _process_modification_with_delta(delta: float) -> void:
 	var skeleton := get_skeleton()
-	if skeleton == null or settings == null:
+	if skeleton == null or settings == null or _weight <= 0.0:
 		return
 	if _count != skeleton.get_bone_count():
 		_find(skeleton)
@@ -89,7 +93,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	# Fading out (the aim, a reload coming in) the carry and its swing close on the pose under them
 	# as fast as the weight goes: held back, the arm stayed down until the aim was nearly up and
 	# then went the rest in a tick (0.23 m).
-	var keep := clampf(influence, 0.0, 1.0)
+	var keep := _weight
 	var follow := 1.0 - pow(0.5, delta / maxf(settings.follow_half_life, 0.001)) * keep
 	var settle := 1.0 - pow(0.5, delta / maxf(settings.swing_half_life, 0.001)) * keep
 	var shares := Vector2(settings.stride_share, settings.free_share)
@@ -110,7 +114,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var drawn := _swing[slot]
 		if drawn.length() > 1e-6:
 			carry = Quaternion(drawn.normalized(), drawn.length()) * carry
-		skeleton.set_bone_pose_rotation(bone, carry)
+		skeleton.set_bone_pose_rotation(bone, clip.slerp(carry, keep))
 
 
 func _find(skeleton: Skeleton3D) -> void:
