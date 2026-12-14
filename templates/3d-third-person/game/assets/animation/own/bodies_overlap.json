@@ -1,6 +1,6 @@
 {
  "clips_file": "locomotion.glb",
- "sha256": "846d1c5d9121da7a3e4307d9000e13f967fae89f2048fc983dd8ad9e6b55773d",
+ "sha256": "b8a65745d84fc84b7ed4c43534890d7e98aeabcc0e307c3d7cfe5a2aefeb1362",
  "measure_sha256": "1797ff617610ae39f922b2c3d2f5d8f0c7c6869b9cbb69bba30d60fd7c1fc4f4",
  "bodies_sha256": {
   "mannequin_female": "2ee6cc3fe888d9b144afa8cc4b2ab7bfc5d13a0d5b7548df777f61f64ad65fa6",
@@ -150,8 +150,8 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 3.9,
-    "frame": 51,
+    "deepest_mm": 2.1,
+    "frame": 0,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -167,13 +167,13 @@
   },
   "Idle_To_Sprint_R": {
    "form_female": {
-    "deepest_mm": 0.0,
-    "frame": null,
-    "pair": null
+    "deepest_mm": 0.1,
+    "frame": 25,
+    "pair": "thigh_l in thigh_r"
    },
    "form_male": {
-    "deepest_mm": 2.9,
-    "frame": 40,
+    "deepest_mm": 3.6,
+    "frame": 25,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -942,7 +942,7 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 4.1,
+    "deepest_mm": 3.4,
     "frame": 2,
     "pair": "thigh_l in thigh_r"
    },
@@ -964,7 +964,7 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 4.1,
+    "deepest_mm": 3.4,
     "frame": 0,
     "pair": "thigh_l in thigh_r"
    },
@@ -986,8 +986,8 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 2.1,
-    "frame": 67,
+    "deepest_mm": 3.0,
+    "frame": 4,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1003,13 +1003,13 @@
   },
   "Sprint_Stop_06": {
    "form_female": {
-    "deepest_mm": 0.0,
-    "frame": null,
-    "pair": null
+    "deepest_mm": 0.3,
+    "frame": 2,
+    "pair": "thigh_l in thigh_r"
    },
    "form_male": {
-    "deepest_mm": 2.8,
-    "frame": 18,
+    "deepest_mm": 3.8,
+    "frame": 2,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1030,8 +1030,8 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 3.3,
-    "frame": 15,
+    "deepest_mm": 3.4,
+    "frame": 0,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1052,8 +1052,8 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 3.2,
-    "frame": 11,
+    "deepest_mm": 2.4,
+    "frame": 12,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1074,8 +1074,8 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 3.7,
-    "frame": 8,
+    "deepest_mm": 2.6,
+    "frame": 12,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1096,8 +1096,8 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 3.5,
-    "frame": 5,
+    "deepest_mm": 2.9,
+    "frame": 6,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1118,7 +1118,7 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 3.9,
+    "deepest_mm": 3.3,
     "frame": 3,
     "pair": "thigh_l in thigh_r"
    },
@@ -1140,7 +1140,7 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 4.0,
+    "deepest_mm": 3.4,
     "frame": 2,
     "pair": "thigh_l in thigh_r"
    },
@@ -1162,8 +1162,8 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 2.6,
-    "frame": 13,
+    "deepest_mm": 2.1,
+    "frame": 67,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1184,8 +1184,8 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 2.0,
-    "frame": 0,
+    "deepest_mm": 3.3,
+    "frame": 105,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1206,7 +1206,7 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 4.0,
+    "deepest_mm": 3.4,
     "frame": 2,
     "pair": "thigh_l in thigh_r"
    },

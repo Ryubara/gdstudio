@@ -370,7 +370,7 @@
    "joins": {},
    "kind": "gait",
    "loop": true,
-   "reduced_to_deg": 0.05,
+   "reduced_to_deg": 0.1,
    "replaces": "ual1/Sprint",
    "seconds": 0.6,
    "speed": 6.5,

@@ -407,14 +407,14 @@ build's own numbers for `form_male` (the enemies'); the review sheets print the 
 | Planted sole wanders (the build), female and male | 2.4 and 2.2 mm | 2.5 and 2.3 | 2.5 and 2.3 | 10 |
 | Limbs inside limbs, female and male | 0.0 and 1.8 mm | 0.0 and 2.5 | 0.0 and 1.3 | not measured |
 | Key bytes a second | 24.7 KB | 21.2 | 24.8 | |
-| **Sprint**: steps a minute, planted sole speed | 200, 6.51 m/s | 200, 6.51 | 200, 6.51 | 180, 5.87 |
-| Pelvis up and down, side to side | 90, 26 mm | 93, 29 | 88, 24 | 138, 36 |
+| **Sprint** (reworked in #1605): steps a minute, planted sole speed | 200, 6.51 m/s | 200, 6.51 | 200, 6.51 | 180, 5.87 |
+| Pelvis up and down, side to side | 89, 26 mm | 93, 29 | 88, 24 | 138, 36 |
 | Hips turn and tip, shoulders turn | 18 and 8, 25 degrees | 22 and 10, 31 | 14 and 5, 19 | 4 and 10, 47 |
-| Upper arm swings; forearm, hand, chest trail | 121; 0.9, 0.9, 0.8 (degrees; frames) | 138; 1.3, 1.5, 1.3 | 122; 0.9, 0.9, 0.8 | 78; 0.3, 0.1, none |
-| Thigh swings, trunk leans, halves differ | 95, 9.9, 1.9 degrees | 95, 9.3, 2.5 | 101, 12.4, 0.9 | 112, 39.2, 13.4 |
-| Planted sole wanders (the build), female and male | 2.1 and 1.8 mm | 2.1 and 1.8 | 2.1 and 1.8 | 305 |
-| Limbs inside limbs, female and male | 0.0 and 1.6 mm | 0.0 and 2.7 | 0.0 and 1.6 | not measured |
-| Key bytes a second | 23.9 KB | 24.1 | 27.0 | |
+| Upper arm swings (left); forearm, hand, chest trail | 123; 1.2, 1.4, 1.3 (degrees; frames) | 138; 1.3, 1.5, 1.3 | 122; 0.9, 0.9, 0.8 | 78; 0.3, 0.1, none |
+| Thigh peak, trunk leans, halves differ | 72/78, 20.4, 1.9 degrees | 81, 18.8, 2.5 | 81, 22.3, 0.9 | 112, 39.2, 13.4 |
+| Planted sole wanders (the build), female and male | 2.0 and 1.8 mm | 2.0 and 1.8 | 2.0 and 1.8 | 305 |
+| Limbs inside limbs, female and male | 0.0 and 3.4 mm | 0.0 and 4.3 | 0.5 and 3.7 | not measured |
+| Key bytes a second | 23.9 KB | 24.1 | 23.9 | |
 
 **Shipped** (`picks.json`, the maintainer's picks on PR #1275): `Walk`, `Jog` and `Sprint` are all A (the jog
 reads better with the pistol held; the walk was B until the second pick).
@@ -506,9 +506,11 @@ to the same bytes as before):
   what the legs do is no longer passed up the spine.
 - **The foot was flicked off the floor.** `swing_early` gave the foot a share of its speed on its first frame in
   the air (79 mm a frame from nothing in the walk; the calf's speed changed 37 degrees in that frame, 73 in the
-  sprint). The picks leave the floor from rest and their acceleration grows from nothing and ends in nothing
-  (`swing_ease` 1, `swing_early` 0); each declares a tighter `speed_limit` (27, 36 and 45 degrees) so a rebuild
-  cannot bring the flick back.
+  sprint). Walk and jog leave the floor from rest (`swing_ease` 1, `swing_early` 0, limits 27 and 36 degrees).
+  In gdstudio #1605 `Sprint` restored tuned knee lift (`swing_early` 0.30, `swing_ease` 0.05, `kick` 0.23,
+  `carry_height` 0.09) with trunk forward lean raised to 20.4 degrees (`pelvis_pitch` 12, `lean` 20), bringing
+  effective harmonic to 2.45 (vs `ual1/Sprint` 3.36), RMS joint acceleration to 7,653 deg/s2 (vs 10,522), max
+  speed change to 53.5 deg/frame (vs 67.9, limit 72), and pelvis/head vertical harmonic to 2.09/2.09 (vs 2.59/2.69).
 - **The runs' arms and head moved nearly with the trunk** (forearm and hand under a frame late, where the feel asks
   for one to two). The jog's and the sprint's chest, head, forearm and hand trail further (`overlap_jog`,
   `overlap_sprint`), and the trunk gives 2 degrees as each foot takes the weight (`lean_live`). The sprint's forearm
@@ -844,18 +846,18 @@ row shows. Measured by the build on `form_female` (frames are `_L`, `_R`):
 | Largest change of a joint's speed in a frame | 43 degrees | 45 degrees | 31 degrees |
 | First and last pose against the joined clips' | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees |
 | Key bytes, the pair | 79 KB | 84 KB | 56 KB |
-| **`Idle_To_Sprint`**: frames | 58, 56 | 61, 59 | 47, 45 |
-| Seconds, metres travelled | 1.93 s, 6.45 m | 2.03 s, 6.81 m | 1.57 s, 5.17 m |
-| Landings inside the clip | 5 | 5 | 4 |
-| The frame the game may cut from (`free`) | 49, 47 | 52, 50 | 38, 36 |
-| Lean off the acceleration's over a step, and its declared limit | 15.1 of 20 degrees | 12.4 of 20 degrees | 25.5 of 28 degrees |
-| Fastest drop of the centre of mass with a foot down | 0.89 of gravity | 0.81 of gravity | 0.89 of gravity |
-| A planted sole wanders, `form_female` and `form_male` | 2.12 and 2.07 mm | 2.17 and 2.08 mm | 2.28 and 2.18 mm |
+| **`Idle_To_Sprint`** (reworked in #1605): frames | 27, 26 | 29, 28 | 26, 25 |
+| Seconds, metres travelled | 0.90 s, 2.98 m | 0.97 s, 3.09 m | 0.87 s, 2.95 m |
+| Landings inside the clip | 2 | 2 | 2 |
+| The frame the game may cut from (`free`) | 18, 17 | 20, 19 | 17, 16 |
+| Lean off the acceleration's over a step, and its declared limit | 28.7 of 32 degrees | 28.3 of 32 degrees | 29.8 of 34 degrees |
+| Fastest drop of the centre of mass with a foot down | 0.86 of gravity | 0.68 of gravity | 0.86 of gravity |
+| A planted sole wanders, `form_female` and `form_male` | 2.38 and 2.24 mm | 2.38 and 2.24 mm | 2.38 and 2.24 mm |
 | A planted sole off the floor, the same two | 0.1 and 0.2 mm | 0.1 and 0.2 mm | 0.1 and 0.2 mm |
-| Limbs inside limbs, the worst of the four bodies | 3.9 mm | 4.0 mm | 3.5 mm |
-| Largest change of a joint's speed in a frame | 42 degrees | 42 degrees | 58 degrees |
+| Limbs inside limbs, the worst of the four bodies | 3.6 mm | 3.6 mm | 3.6 mm |
+| Largest change of a joint's speed in a frame | 53 degrees | 50 degrees | 53 degrees |
 | First and last pose against the joined clips' | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees |
-| Key bytes, the pair | 106 KB | 114 KB | 87 KB |
+| Key bytes, the pair | 42 KB | 44 KB | 41 KB |
 | **`Walk_Stop`**: frames | 33 | 38 | 28 |
 | Seconds, metres travelled | 1.10 s, 0.48 m | 1.27 s, 0.51 m | 0.93 s, 0.38 m |
 | Landings inside the clip | 2 | 2 | 2 |

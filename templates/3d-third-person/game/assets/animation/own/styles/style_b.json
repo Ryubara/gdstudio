@@ -272,7 +272,7 @@
    "Could not be done: the hands as near the hips as the grounded one's (62 mm inside the pelvis on the male with the wider swing); the elbows go 18 degrees out as they pass back."
   ],
   "sprint": [
-   "Loose: the hips turn 22 degrees and the shoulders 31, the left arm through 138 degrees with an open elbow, the head lets the chest's turn through (11 degrees). Each side has its own numbers and its own timing: the right arm is held tighter with its shoulder lower and comes forward later, the right foot turns out more and its heel comes up later.",
+   "Loose: trunk 19 degrees forward (pelvis 11, chest 19), the hips turn 22 degrees and the shoulders 31, the left arm swinging wide with an open elbow, the head lets the chest's turn through (11 degrees). Each side has its own numbers and its own timing: the right arm is held tighter with its shoulder lower and comes forward later, the right foot turns out more and its heel comes up later.",
    "Could not be done: the closing elbow of the grounded one (the trailing hand was 31 to 110 mm inside the chest); the elbow holds 80 degrees and gives 6."
   ],
   "walk_left": [
@@ -360,8 +360,8 @@
    "Tried: the arms on the window of the grounded one (to 80 %): the left upper arm turned 0.7 degrees by itself on the second landing. Lean 10.9 degrees off (declared 12)."
   ],
   "idle_to_sprint": [
-   "61 and 59 frames (left, right) over 6.81 m: a longer first step, the trunk pitched by 80 % of the acceleration's lean, the hips 60 mm down as it gathers.",
-   "Lean 12.4 degrees off (declared 20): the longer clip pushes less hard."
+   "29 and 28 frames (left, right) over 3.16 m: a slightly longer gather and first step into the 20-degree sprint lean.",
+   "Lean 30.7 degrees off (declared 34): the shorter three-landing start pushes hard from rest."
   ],
   "walk_stop": [
    "38 frames over 0.51 m: the root is at rest a frame later, the trunk rocks back three frames late and 30 % past, and the settle is 14 frames.",
@@ -598,30 +598,31 @@
   "hip_turn": 11.0,
   "hip_tip": 5.0,
   "counter_turn": 16.0,
-  "arm_fore": 46.0,
+  "pelvis_pitch": 11.0,
+  "lean": 19.0,
+  "arm_fore": 64.0,
   "arm_back": 66.0,
   "elbow_live": 6.0,
-  "bob": 0.055,
+  "bob": 0.04,
   "uneven": 1.5,
-  "lean": 6.0,
   "arm_twist": 0.0,
   "elbow": 80.0,
   "arm_out": 16.0,
   "left": {
    "toe_out": 1.6,
-   "arm_fore": 51.6,
-   "arm_back": 71.6,
+   "arm_fore": 69.0,
+   "arm_back": 71.0,
    "elbow": 74.4
   },
   "right": {
    "toe_out": 7.2,
    "width": 0.058,
-   "arm_fore": 39.0,
+   "arm_fore": 58.0,
    "arm_back": 59.0,
    "elbow": 87.0,
    "arm_out": 18.8,
    "shrug": 4.1,
-   "kick": 0.285,
+   "kick": 0.24,
    "roll_out": 2.17,
    "kick_at": 0.38,
    "arm_at": 0.27
@@ -1373,23 +1374,30 @@
  },
  "idle_to_sprint": {
   "prep": [
-   6,
-   4
+   4,
+   3
   ],
-  "swing": 9,
+  "swing": 7,
   "steps": [
-   10,
-   9,
-   9,
    9,
    9
   ],
-  "lean": 0.8,
+  "lean": 0.26,
   "lean_lag": [
-   3.0,
-   0.2
+   2.0,
+   0.1
   ],
-  "dip": 0.06
+  "dip": 0.02,
+  "body_turn": 0.58,
+  "body": [
+   0.05,
+   0.9
+  ],
+  "arms": [
+   0.02,
+   0.92
+  ],
+  "lean_limit": 34.0
  },
  "walk_stop": {
   "steps": [
