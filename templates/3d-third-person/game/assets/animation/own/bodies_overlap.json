@@ -1,6 +1,6 @@
 {
  "clips_file": "locomotion.glb",
- "sha256": "4a3c78bab5c5ae0c051390cdd03bf291e8a1f070537e28ff22e258d5a6a999cd",
+ "sha256": "0d8e8b8c8f625470a90a05f7fbd39dca346890489e209af846cd8baf0351a759",
  "measure_sha256": "1797ff617610ae39f922b2c3d2f5d8f0c7c6869b9cbb69bba30d60fd7c1fc4f4",
  "bodies_sha256": {
   "mannequin_female": "2ee6cc3fe888d9b144afa8cc4b2ab7bfc5d13a0d5b7548df777f61f64ad65fa6",
@@ -986,7 +986,7 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 3.2,
+    "deepest_mm": 2.9,
     "frame": 4,
     "pair": "thigh_l in thigh_r"
    },
@@ -1075,7 +1075,7 @@
    },
    "form_male": {
     "deepest_mm": 2.1,
-    "frame": 9,
+    "frame": 38,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1096,8 +1096,8 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 3.5,
-    "frame": 7,
+    "deepest_mm": 3.6,
+    "frame": 8,
     "pair": "thigh_l in thigh_r"
    },
    "mannequin_female": {
@@ -1118,7 +1118,7 @@
     "pair": null
    },
    "form_male": {
-    "deepest_mm": 3.0,
+    "deepest_mm": 2.9,
     "frame": 3,
     "pair": "thigh_l in thigh_r"
    },
