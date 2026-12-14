@@ -248,7 +248,10 @@ STOPS = {
         "lean_low": 0.04,
         # With #1605's 20-degree sprint lean, STOP's 2.0-frame lean lag kicked `upperarm_r` 0.51 degrees on
         # `Sprint_Stop_06`'s frame 3 landing (limit 0.50); 2.2 smooths the onset to 0.25 without changing braking.
+        # Clearing the forward sprint carriage over [0.05, 0.35] (during the brake step) keeps the planted foot
+        # under `test_gait_stops.gd`'s 10 mm slide limit under `GaitLean`'s additive `Lean_Back`.
         "lean_lag": [2.2, 0.3],
+        "body": [0.05, 0.35],
         # A brake step further ahead lowers the hips sooner (`lower`) and an entry four frames after the strike
         # then leaves the gait's first step by 16 mm at a knee (0.45 m), 9 mm at 0.35.
         "reach_fore": 0.35,
