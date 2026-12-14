@@ -217,6 +217,13 @@ personal account, and it would rerun every required check, the full `ci` run inc
 - **Approach:** When a run fails uploading an artifact while GitHub reports an Actions incident, wait until its status
   page shows Actions operational, then rerun once. **Watch out for:** a rerun during the outage failed at the same
   upload step, spending a run and the branch's slot for nothing. **Seen:** gdstudio #1040, 2026-11-11.
+- **Approach:** Bound every headless `Import the project` step with `timeout-minutes: 10` (normal imports take 6 to
+  24 s) so a runner hang fails fast and a rerun costs 10 minutes instead of the full job limit; rerun once on an
+  isolated hang, and if it repeats on the same asset check the workflow's `lfs: true` checkout
+  ([The templates](../engines/godot/new-game.md#the-templates)). **Watch out for:** headless Godot once sat 39 minutes
+  at 0% on `reimport | prototype_level.exr` until the `template` job's 40-minute timeout killed it on a branch that
+  touched only Blender numbers files, and a rerun of the same head passed. **Seen:** gdstudio PR #1518, 2026-11-14
+  (run 43588302640, job 132427430876; fix: `timeout-minutes: 10` on every `Import the project` step, gdstudio #1599).
 
 ## Time limits and shards {#shards}
 

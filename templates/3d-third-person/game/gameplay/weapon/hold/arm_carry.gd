@@ -25,12 +25,12 @@ extends Resource
 @export_range(0.0, 2.0, 0.01, "suffix:s") var moving_rise_time := 0.0
 @export_range(0.0, 2.0, 0.01, "suffix:s") var moving_fall_time := 0.6
 ## The share of the clip's swing about the carry the carrying arm keeps (1: the clip's own arm).
-@export_range(0.0, 1.0, 0.01) var stride_share := 0.35
+@export_range(0.0, 1.0, 0.01) var stride_share := 0.40
 ## The most the carrying arm's bones swing off the carry, in degrees, eased (`tanh`) toward it.
-@export_range(1.0, 180.0, 1.0, "suffix:deg") var limit := 30.0
+@export_range(1.0, 180.0, 1.0, "suffix:deg") var limit := 33.0
 ## The same for the other arm, which swings freer.
-@export_range(0.0, 1.0, 0.01) var free_share := 0.7
-@export_range(1.0, 180.0, 1.0, "suffix:deg") var free_limit := 50.0
+@export_range(0.0, 1.0, 0.01) var free_share := 0.9
+@export_range(1.0, 180.0, 1.0, "suffix:deg") var free_limit := 75.0
 ## The carrying arm's bones and the other arm's, from the shoulder down (the hand keeps the grip).
 @export var carry_bones: Array[StringName] = [&"clavicle_r", &"upperarm_r", &"lowerarm_r"]
 @export var free_bones: Array[StringName] = [&"clavicle_l", &"upperarm_l", &"lowerarm_l"]

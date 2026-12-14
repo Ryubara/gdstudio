@@ -173,7 +173,7 @@ const _FORWARDED: Array[StringName] = [
 
 @export_group("Sprint")
 ## How much wider the field of view gets at a full sprint.
-@export_range(-20.0, 30.0, 0.5, "suffix:deg") var sprint_fov_change := 6.0:
+@export_range(-20.0, 30.0, 0.5, "suffix:deg") var sprint_fov_change := 9.0:
 	set(value):
 		sprint_fov_change = value
 		_forward_blend()
@@ -183,14 +183,14 @@ const _FORWARDED: Array[StringName] = [
 		sprint_distance_change = value
 		_forward_blend()
 ## How fast the view zooms in and out of the sprint view (1 is a second, 4 a quarter of one).
-@export_range(0.5, 20.0, 0.1, "suffix:/s") var sprint_zoom_speed := 3.0
+@export_range(0.5, 20.0, 0.1, "suffix:/s") var sprint_zoom_speed := 4.5
 
 @export_subgroup("Sprint shake")
 ## How far the sprint rocks the view up and down, in degrees (the sideways turn and roll are
-## smaller shares of it). Zero is off; 0.3 is subtle.
-@export_range(0.0, 2.0, 0.01, "suffix:deg") var sprint_shake_amplitude := 0.0
-## Steps a second of the shake: one bob for each foot that lands (the sprint clip lands three).
-@export_range(0.5, 8.0, 0.05, "suffix:Hz") var sprint_shake_frequency := 3.0
+## smaller shares of it). Zero is off; 0.28 is subtle and scales with `CameraShake.strength`.
+@export_range(0.0, 2.0, 0.01, "suffix:deg") var sprint_shake_amplitude := 0.28
+## Steps a second of the shake: one bob for each foot that lands (`gds/Sprint` lands 3.33 /s).
+@export_range(0.5, 8.0, 0.05, "suffix:Hz") var sprint_shake_frequency := 3.33
 ## How fast the shake builds up and dies down (1 is a second).
 @export_range(0.5, 20.0, 0.1, "suffix:/s") var sprint_shake_blend := 4.0
 

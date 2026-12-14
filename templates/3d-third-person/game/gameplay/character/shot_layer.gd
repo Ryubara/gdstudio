@@ -39,6 +39,36 @@ static func wire(
 	return true
 
 
+## Updates the shot input of `shoot` in place when the held weapon changes (gdstudio #1607): swaps
+## the additive sub-graph only when `added` flips, otherwise updates `BASE`'s clip alone so the
+## locomotion tree stays untouched. Returns `added`.
+static func rewire(
+	root: AnimationNodeBlendTree,
+	shoot: AnimationNodeOneShot,
+	shoot_name: StringName,
+	scale: StringName,
+	clip: StringName,
+	added: bool,
+	was_added: bool
+) -> bool:
+	if added == was_added:
+		if added:
+			(root.get_node(BASE) as AnimationNodeAnimation).animation = clip
+		return added
+	root.disconnect_node(shoot_name, 1)
+	if was_added:
+		root.disconnect_node(DELTA, 0)
+		root.disconnect_node(DELTA, 1)
+		root.disconnect_node(BASE_SCALE, 0)
+		root.remove_node(DELTA)
+		root.remove_node(BASE_SCALE)
+		root.remove_node(BASE)
+		shoot.mix_mode = AnimationNodeOneShot.MIX_MODE_BLEND
+		root.connect_node(shoot_name, 1, scale)
+		return false
+	return wire(root, shoot, shoot_name, scale, TreeParts.clip(clip), true)
+
+
 ## Holds the first frame still and takes all of it off the shot, on a tree wired with `added`.
 static func drive(tree: AnimationTree, added: bool) -> void:
 	if added:

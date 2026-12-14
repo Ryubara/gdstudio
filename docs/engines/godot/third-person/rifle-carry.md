@@ -37,3 +37,10 @@ How the 3D Third Person rifle's hold carries the trunk upright while the charact
   hand by the hand plant, sooner: the straightened spine put the planted wrists 2 to 7 cm off the top on both bodies
   (`test_vault_rifle.gd`, 24 failures, merged in from main). **Seen:** gdstudio #1348 (PR #1393), 2026-11-13 (fix:
   `HoldCarry.step()` caps the carry by the freed hand's share and wants none while the gun is hidden).
+- **Approach:** Relax the rifle carry's trunk lean limit above `run_speed` (`sprint_carry_lean_limit`, 18 degrees) with
+  faster downward smoothing (`LEAN_RELEASE_SMOOTHING`, capped by `MAX_LEAN_LAG`), and drive sprint pocket bob from
+  `GaitBlend.phase` rather than an independent clock. **Watch out for:** holding `carry_lean_limit` at 9 degrees
+  through sprinting left rifle sprints more upright than jogs (8.1 vs 8.7 degrees), symmetric 0.5 s smoothing
+  carried a standing-start lean spike into steady sprint and overshot backward to 4.9 degrees, and an unsynced bob
+  clock shifted mean hand placement by 4 mm across repeated sprint runs. **Seen:** gdstudio #1606, 2026-12-13
+  (`test_sprint_feel.gd`, `test_rifle_run_state.gd`).
