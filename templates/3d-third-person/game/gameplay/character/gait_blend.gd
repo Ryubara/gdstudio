@@ -115,10 +115,15 @@ func drive(animation: CharacterAnimation, speed: float, delta: float) -> void:
 		place_points(animation.character.tuning)
 	var crouch_drawn := _crouch_drawn(animation, delta)
 	var shown := animation.body_state()
+	var smooth_all := (
+		animation.character != null
+		and animation.character.tuning != null
+		and not animation.character.tuning.run_turn_clips
+	)
 	for state: StringName in _spaces:
 		var entry: Dictionary = _spaces[state]
 		var target := position_at(entry.speeds, speed)
-		var at := _follow(entry, target, delta, shown == state)
+		var at := _follow(entry, target, delta, shown == state, smooth_all)
 		if state == CharacterAnimation.CROUCH and not crouch_drawn:
 			continue
 		tree.set(entry.position, at)
@@ -134,25 +139,60 @@ func drive(animation: CharacterAnimation, speed: float, delta: float) -> void:
 			tree.set(entry.paces[index], paces[index] * trimmed)
 
 
-# The position `entry`'s space is drawn at this frame. While its state is the machine's (`current`),
-# it moves toward `target` (`position_at()`) by at most one gait in `gait_change_time`, counted in
-# points (`_steps_at()`), so neither crossing a seam (`5.2 m/s`, #1578) nor fast braking and
-# re-acceleration during a reversal with `run_turn_clips` off snaps the legs across a gait or into
-# idle in one tick. Outside `current` (a transition clip or a stance draws the body and hands over
-# to the speed's own position), it stays `target`.
-func _follow(entry: Dictionary, target: float, delta: float, current: bool) -> float:
+# The position `entry`'s space is drawn at this frame. Where two gaits' stretched ranges meet with
+# no speeds between (`_seam()`: the jog alone to 5.2 m/s, the sprint alone from 5.2), it moves
+# toward `target` (`position_at()`) by at most one gait in `gait_change_time`, counted in points
+# (`_steps_at()`), so a speed that crosses the seam in a tick still blends the pose over that time.
+# With `smooth_all` (`CharacterTuning.run_turn_clips` off), every active blend-space step is
+# rate-limited so fast `brake_deceleration` reversals in `GROUND` never snap across a gait or into
+# idle in one tick. Elsewhere, and while its state is not the machine's (`current`: a transition
+# clip or a stance draws the body, and hands over to the speed's own position), it is `target`: a
+# blend with speeds of its own already spreads the change, and slowed there the walk's arms fading
+# out of a crouch walk into a jog moved a hand 0.18 m in a tick, not 0.12.
+func _follow(
+	entry: Dictionary, target: float, delta: float, current: bool, smooth_all := false
+) -> float:
 	var drawn: float = entry.drawn
 	if drawn == target:
 		return target  # At rest on the speed's own position: most frames, nothing to work out.
 	var time := settings.gait_change_time if settings != null else 0.0
 	var speeds: PackedFloat32Array = entry.speeds
-	if not current or drawn < 0.0 or time <= 0.0 or delta <= 0.0:
-		entry.drawn = target
-		return target
 	var from := _steps_at(speeds, drawn)
 	var to := _steps_at(speeds, target)
+	if (
+		not current
+		or drawn < 0.0
+		or time <= 0.0
+		or delta <= 0.0
+		or (not smooth_all and not _crosses_seam(speeds, from, to))
+	):
+		entry.drawn = target
+		return target
 	entry.drawn = _position_of(speeds, move_toward(from, to, delta / time))
 	return entry.drawn
+
+
+# True when the way from `from` to `to` (in points, `_steps_at()`) passes through a seam's blend.
+func _crosses_seam(speeds: PackedFloat32Array, from: float, to: float) -> bool:
+	var low := minf(from, to)
+	var high := maxf(from, to)
+	for index in range(speeds.size() - 1):
+		var start := index + 1.0  # The slower gait's point, in points.
+		if (
+			high > start + 0.0001
+			and low < start + 0.9999
+			and _seam(speeds[index], speeds[index + 1])
+		):
+			return true
+	return false
+
+
+# True when the gaits at `slower` and `faster` m/s blend over no speeds of their own: the slower
+# alone as far as the stretch lets it reaches the faster alone (to within a mm a second).
+func _seam(slower: float, faster: float) -> bool:
+	if not _matching() or settings == null:
+		return false
+	return absf(faster * settings.stretch.x - slower * settings.stretch.y) <= 0.001
 
 
 # How many points a space whose gaits sit at `speeds` (the idle at 0) is past at position `at`:

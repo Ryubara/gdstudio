@@ -181,12 +181,12 @@ transitions) or while a start or a blend is under way (the momentum blend). Each
   whole bound, so no hand-off could pass it ([prone](moves.md#prone)). **Seen:** gdstudio #1568 (PR #1570),
   2026-11-15.
 - **Approach:** Keep running reversal and pivot clips toggleable live (`CharacterTuning.run_turn_clips`), suppress
-  `Kind.START` across a skipped reversal's zero-velocity crossing, and rate-limit every active `GaitBlend` position
-  step by `gait_change_time`. **Watch out for:** under `brake_deceleration` (40 m/s²), the capsule stops and reverses
-  at 0.10 s (jog) / 0.16 s (sprint) while the sped-up look clip plants forward until 0.30 / 0.35 s behind a 0.08 s
-  dead-yaw lead-in and a 0.10–0.14 s flat 75.6° yaw plateau; disabling the clip exposed un-throttled `GROUND` speed
-  drops that snapped a foot 0.407–0.482 m in one tick and falsely fired `Idle_To_*`. **Seen:** gdstudio #1611,
-  2026-12-13 (`test_turn_look_tuning.gd`).
+  `Kind.START` across a skipped reversal's zero-velocity crossing, and rate-limit active `GaitBlend` steps by
+  `gait_change_time` while `run_turn_clips` is off. **Watch out for:** under `brake_deceleration` (40 m/s²), the
+  capsule stops and reverses at 0.10 s (jog) / 0.16 s (sprint) while the sped-up look clip plants forward until 0.30 /
+  0.35 s behind a 0.08 s dead-yaw lead-in and a 0.10–0.14 s flat 75.6° yaw plateau; disabling the clip exposed
+  un-throttled `GROUND` speed drops that snapped a foot 0.407–0.482 m in one tick and falsely fired `Idle_To_*`.
+  **Seen:** gdstudio #1611, 2026-12-13 (`test_turn_look_tuning.gd`).
 
 **How a stop moves the body** (gdstudio #1415). A body on its feet with the stick let go slows by the stop deceleration
 of the gait whose speed band it is in (`CharacterTuning` > Ground > Stops): `walk_stop_deceleration` 2.84 m/s² up to
