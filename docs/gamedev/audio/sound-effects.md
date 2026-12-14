@@ -59,6 +59,16 @@ POST https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128
 
 ### What a request costs {#what-a-request-costs}
 
+Two separate limits have been called a **sound budget** in GDStudio work (gdstudio #1414, PR #1447):
+
+- **Generation credit budget (removed):** `template_sounds.json` previously kept a fixed ElevenLabs credit cap for the
+  recipe. Gdstudio #1447 removed that cap: quality comes first, takes and variants are never cut to save credits, and
+  the account's remaining credits (checked before and after) are the only bound.
+- **In-game voice budget:** the concurrent playback voices an `AudioStreamPlayer3D` (`max_polyphony`) and the mix hold
+  at once, sized to cover overlapping tails at the fire rate without clicks (3 voices per weapon player in 3D Third
+  Person) while keeping voice count light on the web build ([fire sounds](#fire),
+  [web audio](../../engines/godot/audio.md#web-samples-or-streams)).
+
 - **Approach:** Plan every request at 40 credits a second of requested length (the quoted figure), check the total
   against the credits left (no fixed budget: quality first, gdstudio #1447), and record what the API says it billed (the
   response's `character-cost` header); read the balance once, a few seconds after the last request. **Watch out for:**
