@@ -87,6 +87,30 @@ def test_register_mcp_skips_registered_and_adds_missing(tmp_path, monkeypatch):
     assert ["claude", "mcp", "add", "-s", "local", "blender", "--", "uv", "run"] in calls
 
 
+def test_write_antigravity_mcp_merges_excludes_and_is_idempotent(tmp_path):
+    import json
+
+    workspace = tmp_path / "ws"
+    repo = workspace / "repos" / "game"
+    (repo / ".git" / "info").mkdir(parents=True)
+    existing = workspace / ".agents" / "mcp_config.json"
+    existing.parent.mkdir(parents=True)
+    existing.write_text(json.dumps({"mcpServers": {"custom": {"command": "node", "args": ["a.js"]}}}), encoding="utf-8")
+
+    servers = {"godot": ["uvx", "godot-editor-mcp==1"], "blender": ["uv", "run", "blender-mcp"]}
+    assert integrations.write_antigravity_mcp([workspace, repo], servers, lambda _: None) == 2
+
+    ws_cfg = json.loads(existing.read_text(encoding="utf-8"))
+    assert ws_cfg["mcpServers"]["custom"] == {"command": "node", "args": ["a.js"]}
+    assert ws_cfg["mcpServers"]["godot"] == {"command": "uvx", "args": ["godot-editor-mcp==1"]}
+    assert ws_cfg["mcpServers"]["blender"] == {"command": "uv", "args": ["run", "blender-mcp"]}
+
+    repo_cfg = json.loads((repo / ".agents" / "mcp_config.json").read_text(encoding="utf-8"))
+    assert set(repo_cfg["mcpServers"]) == {"godot", "blender"}
+    assert "/.agents/mcp_config.json" in (repo / ".git" / "info" / "exclude").read_text(encoding="utf-8")
+    assert integrations.write_antigravity_mcp([workspace, repo], servers, lambda _: None) == 0
+
+
 def test_resolve_command_names_tool_folders(tmp_path):
     words = integrations.resolve_command(["uv", "--directory", "{tool:srv}"], tmp_path, {"srv": "srv-1"})
     assert words[-1] == (tmp_path / "srv-1").as_posix()

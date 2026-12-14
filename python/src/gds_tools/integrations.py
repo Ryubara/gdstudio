@@ -8,11 +8,14 @@
   back on checkout: no commit, diff or `git status` names them, so third-party code and its enablement never enter a
   public repository, yet every machine gets them.
 - The MCP servers of tools.toml's [mcp] table are registered with Claude Code for every checkout
-  (`claude mcp add -s local`), unless Claude Code is missing or the server is registered already.
+  (`claude mcp add -s local`), unless Claude Code is missing or the server is registered already, and written to
+  Antigravity's `.agents/mcp_config.json` (git-excluded in each checkout so machine-specific tool paths never enter a
+  public repository).
 """
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -237,3 +240,42 @@ def register_mcp(checkouts: list[Path], servers: dict[str, list[str]], log: Log,
             else:
                 log(f"  FAILED mcp {name} for {checkout.name}: {result.stderr.strip()}")
     return added
+
+
+def write_antigravity_mcp(targets: list[Path], servers: dict[str, list[str]], log: Log) -> int:
+    """Write each MCP server of `servers` into `<target>/.agents/mcp_config.json` (preserving any other servers),
+    excluding the file in `.git/info/exclude` when `target` is a git checkout; returns how many targets changed."""
+    if not servers:
+        return 0
+    changed = 0
+    for target in targets:
+        config_path = target / ".agents" / "mcp_config.json"
+        data: dict[str, object] = {}
+        if config_path.exists():
+            try:
+                loaded = json.loads(config_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    data = loaded
+            except ValueError:
+                data = {}
+        existing = data.get("mcpServers")
+        mcp_servers: dict[str, object] = dict(existing) if isinstance(existing, dict) else {}
+        updated = False
+        for name, command in servers.items():
+            if not command:
+                continue
+            entry = {"command": command[0], "args": list(command[1:])}
+            if mcp_servers.get(name) != entry:
+                mcp_servers[name] = entry
+                updated = True
+        common = git_common_dir(target)
+        if common is not None:
+            _exclude(common, "/.agents/mcp_config.json")
+        if not updated and config_path.exists():
+            continue
+        data["mcpServers"] = mcp_servers
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        config_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+        log(f"mcp     antigravity ({', '.join(servers)}) for {target.name}")
+        changed += 1
+    return changed

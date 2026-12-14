@@ -1,6 +1,7 @@
 """`gds sync`: keep the game-side copies of kit-owned files identical to the kit (docs/studio/sync.md).
 
-The kit is the one source of the files every game carries: the agent definitions (`.claude/agents/*.md`), the commit and
+The kit is the one source of the files every game carries: the agent definitions (`.claude/agents/*.md` and
+`.agents/agents/*.md`), the commit and
 pull request checker (`.github/scripts/groundwork.py`), the hook launcher with its settings (`templates/game/`), the
 Godot addons the kit owns (`godot/addons/gds_ui/` and `gds_game/`, written to `game/addons/<name>/` at the same `res://`
 path) and the message-check hooks of `.pre-commit-config.yaml`. The last is a file a game also writes into (its own
@@ -77,6 +78,7 @@ class Entry:
 def entries(kit: Path) -> list[Entry]:
     """Every file the kit owns in a game."""
     found = [Entry(p, f".claude/agents/{p.name}") for p in sorted((kit / ".claude" / "agents").glob("*.md"))]
+    found += [Entry(p, f".agents/agents/{p.name}") for p in sorted((kit / ".agents" / "agents").glob("*.md"))]
     templates = kit / "templates" / "game"
     found += [Entry(p, p.relative_to(templates).as_posix()) for p in sorted(templates.rglob("*")) if p.is_file()]
     found += [Entry(kit / script, script) for script in SCRIPTS if (kit / script).is_file()]

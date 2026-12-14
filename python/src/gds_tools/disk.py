@@ -54,7 +54,16 @@ LIST_LIMIT = 5000
 IMAGES = (".png", ".jpg", ".jpeg", ".bmp", ".exr", ".webp")
 #: Files a repository carries, copied into a topic with its tree: not notes of the topic. `LICENSE.md` of the game cites
 #: its tracking issue, and it held 127 topics and 6 GB of the 28.6 GB of #691 until it was left out.
-REPO_NOTES = ("license.md", "readme.md", "changelog.md", "credits.md", "contributing.md", "agents.md", "claude.md")
+REPO_NOTES = (
+    "license.md",
+    "readme.md",
+    "changelog.md",
+    "credits.md",
+    "contributing.md",
+    "agents.md",
+    "claude.md",
+    "gemini.md",
+)
 #: What marks a folder as a copy of a repository: none of its `*.md` is a note of the topic.
 REPO_MARKS = ("project.godot", ".git", "license.md")
 #: The start of the reason `topic_finished` gives when only the clock says a topic is over: `CAPTURES` needs more.

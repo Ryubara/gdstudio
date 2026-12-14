@@ -22,7 +22,7 @@ repo:
 
 paths:
   # A change under `code` needs a change under `docs` (the living doc moves with the code) or a `Docs: none` line.
-  code: ["python/src/", ".claude/hooks/", "bootstrap.ps1", "bootstrap.sh"]
+  code: ["python/src/", ".claude/hooks/", ".agents/hooks/", "bootstrap.ps1", "bootstrap.sh"]
   docs: ["docs/", "README.md"]
   # Files that only point at another, so every agent tool reads one set of instructions (`check-files`).
   pointer_files: {files: [CLAUDE.md, GEMINI.md], content: "@AGENTS.md", max_bytes: 400}
@@ -44,8 +44,8 @@ commits:
       ci: "GitHub Actions workflows and repository settings"
       workspace: "the bootstrap, workspace.toml and the pinned tools of tools.toml"
       tools: "the gds CLI under python/src/"
-      hooks: "Claude Code hooks and settings under .claude/"
-      agents: "agent instructions, skills and agent definitions (AGENTS.md, .claude/agents, .claude/skills)"
+      hooks: "Claude Code and Antigravity hooks and settings under .claude/ and .agents/"
+      agents: "agent instructions, skills and agent definitions (AGENTS.md, .claude/agents, .agents/agents)"
       godot: "shared Godot addons and the scenario harness"
       blender: "the Blender asset pipeline and asset checks"
       audio: "the audio pipeline and audio checks"
@@ -148,7 +148,14 @@ merge:
   # A pull request that changes one of these is merged by a maintainer by hand: tools and agent hooks refuse to turn
   # on auto-merge for it (`needs-maintainer`). The rules that judge agents are changed only by a person, and so are
   # the pinned tools.
-  manual_paths: [.github/conventions.yml, AGENTS.md, .claude/settings.json, .claude/hooks/, tools.toml]
+  manual_paths:
+    - .github/conventions.yml
+    - AGENTS.md
+    - .claude/settings.json
+    - .claude/hooks/
+    - .agents/hooks.json
+    - .agents/hooks/
+    - tools.toml
   # The landing freeze (docs/studio/starting-work.md#parallel): while more kit pull requests than this are open, no
   # issue starts and no pull request opens, and the coordinator's idle-issue Stop check (docs/studio/hooks.md#idle)
   # demands no starts. 0: the freeze holds while any kit pull request is open. Without the key there is no freeze.
