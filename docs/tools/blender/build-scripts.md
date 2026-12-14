@@ -116,6 +116,14 @@ again ([checked in CI](#ci)).
   gdstudio #1494 after #1489, 2026-11-14 (the `--check` argument; fix: the six reports measured again, only the hash
   changed); PR #1369, 11-14 (a merge: its clips unchanged, only the hashes); #1442, 11-14 (its own
   `locomotion.glb`: measured again with the merged build, never one side taken).
+- **Approach:** After rebuilding a shipped clip, and again after every merge of main into the branch that rebuilds
+  it, search the game for numbers measured on that clip's pose and measure them again; run the whole template suite,
+  not only the clip suites. **Watch out for:** #1160 rebuilt `Idle` on the form body while main (#1256) measured
+  `Weapon.no_muzzle_offset` on the old `Idle` and tightened its test from 50 mm to 5: each side passed alone and the
+  two together put the aimed muzzle 6.2 mm from the offset, so the pull request's check went red in a weapon suite no
+  clip change had touched. **Seen:** gdstudio #1160 (PR #1285), 2026-11-12 (the offset measured again: 0.2 mm off; and
+  once more after #1262 moved the pistol's seat, 6 mm off until measured); gdstudio #1576, 2026-11-17 (playing the
+  stance clips at rest slowed the drawn stand, and `test_shot_hull.gd` needed the old rise).
 
 ## Checks in the build {#checks}
 
