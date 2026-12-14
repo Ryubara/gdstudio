@@ -309,6 +309,7 @@ var _left_indices := PackedInt32Array()
 var _weights := HoldWeights.new()
 var _pivot_shown := -1
 var _stow := HoldStow.new()
+var _aim := HoldAim.new()
 # The left forearm's and hand's length this update; the low ready's turn and what it was worked
 # out from.
 var _arm := 0.0
@@ -500,10 +501,7 @@ func place(skeleton: Skeleton3D, spine_top := Transform3D(), has_top := false) -
 			frame * chest_pose.basis.orthonormalized() * _chest_rest_turn * frame.inverse()
 		)
 	_chest = chest
-	var pitch := posed_pitch
-	if character != null:
-		pitch = rad_to_deg(character.view_pitch)
-	pitch = clampf(pitch, -pitch_limit, pitch_limit)
+	var pitch := HoldAim.pitch_degrees(self)
 	if _low_key != Vector2(low_pitch, low_yaw):
 		_low_key = Vector2(low_pitch, low_yaw)
 		_low_turn = _turned(low_pitch, low_yaw)
@@ -512,10 +510,7 @@ func place(skeleton: Skeleton3D, spine_top := Transform3D(), has_top := false) -
 	if _aim_key != aim_key:
 		# `_turned(-pitch - kick_degrees * _kick, 0.0)`: no turn across is the identity.
 		_aim_key = aim_key
-		_aim_turn = (
-			Basis(Vector3.RIGHT, deg_to_rad(-pitch - kick_degrees * _kick))
-			. get_rotation_quaternion()
-		)
+		_aim_turn = Quaternion(Vector3.RIGHT, deg_to_rad(-pitch - kick_degrees * _kick))
 	var aim := _aim_turn
 	# A slerp all the way to either end is that end (its sign aside, the same turn).
 	var turn := low if _raised == 0.0 else (aim if _raised == 1.0 else low.slerp(aim, _raised))
@@ -533,6 +528,9 @@ func place(skeleton: Skeleton3D, spine_top := Transform3D(), has_top := false) -
 	if _carry.sprint > 0.0 and bob_share > 0.0:
 		pocket += _carry.bob_offset(sprint_bob_position, bob_share)
 		turn = _carry.bob_turn(sprint_bob_degrees, bob_share) * turn
+	var aim_turn := aim_yaw()
+	if aim_turn != 0.0:
+		turn = Quaternion(Vector3.UP, aim_turn) * turn
 	var basis_now := Basis(turn)
 	# The frame the pockets are given in: the chest's turn about the up axis, and `pocket_lean` of
 	# the rest of its turn from its rest (a lean forward, back or aside).
@@ -626,12 +624,18 @@ func place(skeleton: Skeleton3D, spine_top := Transform3D(), has_top := false) -
 		_arms[index].offset = to_skeleton * target_here
 		var pole := _poles[index]
 		if pole != null:
-			_arms[index].elbow = to_skeleton * HoldBones.pole(self, pole, _poles[index + 2], side)
+			var at := HoldBones.pole(self, pole, _poles[index + 2], side)
+			_arms[index].elbow = to_skeleton * HoldAim.turn_pole(at, chest, aim_turn)
 
 
 ## The skeleton's indexes of `spine_bones`, for the stance modifier.
 func spine_indices() -> PackedInt32Array:
 	return _spine_indices
+
+
+## The horizontal aim offset in this hold's space (radians, positive to the character's left).
+func aim_yaw() -> float:
+	return _aim.yaw(self, _raised, _down, _freed, _blow.amount)
 
 
 # The way the butt goes from the pocket to the skin: along the barrel, its fall taken out by
