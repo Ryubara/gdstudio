@@ -57,5 +57,6 @@ description follows `.github/pull_request_template.md`.
 
 <!-- conventions:begin manual-paths -->
 - A pull request that changes any of these is merged by a maintainer by hand, never by auto-merge:
-  `.github/conventions.yml`, `AGENTS.md`, `.claude/settings.json`, `.claude/hooks/`.
+  `.github/conventions.yml`, `AGENTS.md`, `.claude/settings.json`, `.claude/hooks/`, `.agents/hooks.json`,
+  `.agents/hooks/`.
 <!-- conventions:end -->

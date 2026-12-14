@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parents[2]
-SOURCES = [KIT / "python" / "src", KIT / ".claude" / "hooks", KIT / ".github" / "scripts"]
+SOURCES = [KIT / "python" / "src", KIT / ".claude" / "hooks", KIT / ".agents" / "hooks", KIT / ".github" / "scripts"]
 PAGE = re.compile(r"\bdocs/[A-Za-z0-9_./-]*?[A-Za-z0-9_-]\.md\b")
 
 

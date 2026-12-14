@@ -50,7 +50,7 @@ commits:
       audio: "sound effects, music, voices and mixing"
       build: "export presets, the web build and deployment"
       ci: "GitHub Actions workflows and repository settings"
-      agents: "agent instructions (AGENTS.md, CLAUDE.md)"
+      agents: "agent instructions (AGENTS.md, CLAUDE.md, GEMINI.md)"
       docs: "the game's docs site and README"
       tests: "test-only changes"
     verbs: [Add, Fix, Update, Remove, Rebuild, Rework, Improve, Document]
@@ -145,7 +145,13 @@ merge:
   hold: {label: S-hold, check: hold, app_id: 15368}
   # A pull request that changes one of these is merged by a maintainer by hand: tools and agent hooks refuse to turn
   # on auto-merge for it (`needs-maintainer`). The rules that judge agents are changed only by a person.
-  manual_paths: [.github/conventions.yml, AGENTS.md, .claude/settings.json, .claude/hooks/]
+  manual_paths:
+    - .github/conventions.yml
+    - AGENTS.md
+    - .claude/settings.json
+    - .claude/hooks/
+    - .agents/hooks.json
+    - .agents/hooks/
 
 issues:
   blank_issues: false

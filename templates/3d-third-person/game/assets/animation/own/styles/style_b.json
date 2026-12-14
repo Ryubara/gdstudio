@@ -54,18 +54,18 @@
   ],
   "foot_wide": [
    0.0,
-   0.1
+   0.05
   ],
   "heel": [
    0.0,
    54.0
   ],
   "knee_out": [
-   8.0,
-   6.0
+   5.0,
+   -2.0
   ],
   "share": 0.64,
-  "shift": 0.04,
+  "shift": 0.042,
   "shift_settle": [
    6.0,
    0.12
@@ -81,15 +81,15 @@
    6.0
   ],
   "head": [
-   26.0,
+   29.0,
    -7.0,
    4.0
   ],
   "hip_tip": 2.0,
   "hip_turn": 3.0,
-  "head_yaw": 8.0,
+  "head_yaw": 10.0,
   "breath_ribs": 1.6,
-  "breath_clavicle": 2.0,
+  "breath_clavicle": 2.2,
   "arm_swing": [
    50.0,
    40.0
@@ -141,6 +141,14 @@
   "foot_turn": [
    0.0,
    26.0
+  ],
+  "shift_frames": 72,
+  "hold_front": 0.28,
+  "hold_back": 0.22,
+  "shift_sharp": 0.15,
+  "settle": [
+   0.004,
+   0.006
   ]
  },
  "crouch_walk": {
@@ -364,16 +372,16 @@
    "Lean 30.7 degrees off (declared 34): the shorter three-landing start pushes hard from rest."
   ],
   "walk_stop": [
-   "38 frames over 0.51 m: the root is at rest a frame later, the trunk rocks back three frames late and 30 % past, and the settle is 14 frames.",
-   "Lean 9.5 degrees off (declared 10)."
+   "34 frames over 0.19 m: the same braking as A, the trunk 2.5 frames late and 35 % past, a 14 frame settle.",
+   "Lean 5.3 degrees off (declared 7)."
   ],
   "jog_stop": [
-   "54 frames over 2.08 m: the same four landings, the root at rest two frames later, the hips 50 mm down, a 14 frame settle with the trunk swinging past.",
-   "Lean 14.5 degrees off (declared 17)."
+   "32 frames over 0.80 m: the same braking and landings as A, the hips 45 mm down, a 14 frame settle with the trunk swinging past.",
+   "Lean 41.6 degrees off (declared 42): the trunk's late swing adds to it."
   ],
   "sprint_stop": [
-   "71 frames over 5.01 m: six landings, the hips 65 mm down, a 14 frame settle.",
-   "Lean 16.4 degrees off (declared 17): the trunk's late swing back adds to it."
+   "42 frames over 1.96 m: the same braking and landings as A, the hips 55 mm down, a 14 frame settle.",
+   "Lean 47.5 degrees off (declared 48). Tried: the trunk 3 frames late and the hips 65 mm down: the centre of mass dropped at 4 times gravity."
   ],
   "turn_in_place_90": [
    "Slower and looser: 59 and 57 frames; the hips turn late on a skewed curve (`yaw_turn` 0.55) while the head runs 9 degrees past them, the arms open 13 and 14 degrees, and the steps before each foot's last land 0.12 m wider than the idle's places.",
@@ -1400,36 +1408,30 @@
   "lean_limit": 34.0
  },
  "walk_stop": {
-  "steps": [
-   12,
-   12
-  ],
-  "halt": 7,
   "settle": 14,
   "lean_lag": [
-   3.0,
-   0.3
+   2.5,
+   0.35
   ],
   "dip": 0.03
  },
  "jog_stop": {
   "settle": 14,
   "lean_lag": [
-   3.0,
-   0.3
+   2.5,
+   0.35
   ],
-  "dip": 0.05,
-  "halt": 4
+  "dip": 0.045,
+  "lean_limit": 42.0
  },
  "sprint_stop": {
   "settle": 14,
   "lean_lag": [
-   3.0,
-   0.3
+   2.0,
+   0.35
   ],
-  "dip": 0.065,
-  "halt": 4,
-  "lean_limit": 17.0
+  "dip": 0.05,
+  "lean_limit": 48.0
  },
  "turn_in_place_90": {
   "prep": [

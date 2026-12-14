@@ -107,6 +107,13 @@ Capture: `tools/capture/pistol_run_tour.tscn`.
   male body: the same jump); a "fresh" test by a gap in frames broke under the animation throttle, so the carry resets
   when its weight reaches zero instead. **Seen:** gdstudio #1577 / PR #1582, 2026-11-17 (full suite on an early
   commit: `test_own_clip_blends.gd`, `test_rifle_hold.gd`).
+- **Approach:** Keep `ArmCarrySteady.influence` at `1.0`, toggle `active = (_weight > 0.0)` so idle characters stay
+  free, and slerp `clip.slerp(carry, _weight)` inside `_process_modification_with_delta` instead of ramping
+  `SkeletonModifier3D.influence` from `0.0` to a fractional value. **Watch out for:** in Godot 4.7, changing
+  `HoldArmSteady.influence` from `0.0` to `0.47` on a start from rest dropped the next modifier's (`HoldGrip`'s)
+  8-degree `swing_out` on `upperarm_r` for one update, snapping `hand_r` inward 7.6-8.1 cm and back on the next tick.
+  **Seen:** gdstudio PR #1572, 2026-12-13 (`test_pistol_carry_run.gd` male walk `0.078 m` on main -> `0.081 m` on the
+  shorter stop; fixed to `0.044 m`).
 
 ## Slide rack {#slide-rack-part}
 
