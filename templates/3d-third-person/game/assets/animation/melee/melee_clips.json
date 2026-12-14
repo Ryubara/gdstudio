@@ -3,7 +3,7 @@
   "units": "metres and seconds from the clip's start; places are [left, forward, up] from the character's root; reach is how far the striking point is in front of the chest (the spine_03 joint) at contact",
   "measured": {
     "file": "melee.glb",
-    "sha256": "12e56219bc130872978cc5d4350a20b77eecfd21618d171ac36af2e86cd0c815",
+    "sha256": "9110f57c99d5eb6662bfd6cea4dfe23c5c304159121e401247be40dd3a3827c1",
     "overlap_limit_mm": 5.0,
     "gun_limit_mm": 5.0,
     "join_limit_mm": 10.0,
@@ -15,6 +15,11 @@
       "spine_03": 1.0
     },
     "hit_window_m": 0.1,
+    "measure_sha256": "1797ff617610ae39f922b2c3d2f5d8f0c7c6869b9cbb69bba30d60fd7c1fc4f4",
+    "bodies_sha256": {
+      "form_female": "8aaf3c4dc9a853a685b3a1575836b6f3b6603f2b20e3a87675cc6b53fbfdeaec",
+      "form_male": "849173d1d1bf583ff7135713da7ddfdebcabc7b709c93476fd4c67d0790cbe3d"
+    },
     "played_back_mm": 0.001,
     "pistol_hold_mm": {
       "female": {
@@ -946,11 +951,11 @@
       "checks": {
         "join_mm": {
           "first": [
-            0.0,
+            0.01,
             "lowerarm_l"
           ],
           "last": [
-            0.0,
+            0.01,
             "lowerarm_l"
           ]
         },
@@ -966,7 +971,7 @@
           ],
           "head_deg": [
             0.0,
-            null
+            0
           ],
           "head_back_mm": [
             0.0,
@@ -1110,11 +1115,11 @@
       "checks": {
         "join_mm": {
           "first": [
-            0.0,
+            0.01,
             "lowerarm_l"
           ],
           "last": [
-            0.0,
+            0.01,
             "lowerarm_l"
           ]
         },
@@ -1130,7 +1135,7 @@
           ],
           "head_deg": [
             0.0,
-            null
+            0
           ],
           "head_back_mm": [
             0.0,
@@ -1274,11 +1279,11 @@
       "checks": {
         "join_mm": {
           "first": [
-            0.0,
+            0.01,
             "lowerarm_l"
           ],
           "last": [
-            0.0,
+            0.01,
             "lowerarm_l"
           ]
         },
@@ -1294,7 +1299,7 @@
           ],
           "head_deg": [
             0.0,
-            null
+            0
           ],
           "head_back_mm": [
             0.0,
@@ -1408,7 +1413,7 @@
   },
   "review": {
     "file": "review/melee_rifle.glb",
-    "sha256": "d8a4414f6fe00f38df2f3e4cb07a1cd3f8b6d795085080bc980189acae954a51",
+    "sha256": "4874c03f48aa9f8dd562993807236c6e78028ff52eb3c88b3c0342a0ef8a98df",
     "clips": {
       "Melee_Rifle_Butt_Jab_A": {
         "variant": "A",
@@ -1443,11 +1448,11 @@
         "checks": {
           "join_mm": {
             "first": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ],
             "last": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ]
           },
@@ -1463,7 +1468,7 @@
             ],
             "head_deg": [
               0.0,
-              null
+              0
             ],
             "head_back_mm": [
               0.0,
@@ -1607,11 +1612,11 @@
         "checks": {
           "join_mm": {
             "first": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ],
             "last": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ]
           },
@@ -1627,7 +1632,7 @@
             ],
             "head_deg": [
               0.0,
-              null
+              0
             ],
             "head_back_mm": [
               0.0,
@@ -1771,11 +1776,11 @@
         "checks": {
           "join_mm": {
             "first": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ],
             "last": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ]
           },
@@ -1791,7 +1796,7 @@
             ],
             "head_deg": [
               0.0,
-              null
+              0
             ],
             "head_back_mm": [
               0.0,
@@ -1935,11 +1940,11 @@
         "checks": {
           "join_mm": {
             "first": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ],
             "last": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ]
           },
@@ -1955,7 +1960,7 @@
             ],
             "head_deg": [
               0.0,
-              null
+              0
             ],
             "head_back_mm": [
               0.0,
@@ -2099,11 +2104,11 @@
         "checks": {
           "join_mm": {
             "first": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ],
             "last": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ]
           },
@@ -2119,7 +2124,7 @@
             ],
             "head_deg": [
               0.0,
-              null
+              0
             ],
             "head_back_mm": [
               0.0,
@@ -2263,11 +2268,11 @@
         "checks": {
           "join_mm": {
             "first": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ],
             "last": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ]
           },
@@ -2283,7 +2288,7 @@
             ],
             "head_deg": [
               0.0,
-              null
+              0
             ],
             "head_back_mm": [
               0.0,
@@ -2427,11 +2432,11 @@
         "checks": {
           "join_mm": {
             "first": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ],
             "last": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ]
           },
@@ -2447,7 +2452,7 @@
             ],
             "head_deg": [
               0.0,
-              null
+              0
             ],
             "head_back_mm": [
               0.0,
@@ -2591,11 +2596,11 @@
         "checks": {
           "join_mm": {
             "first": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ],
             "last": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ]
           },
@@ -2611,7 +2616,7 @@
             ],
             "head_deg": [
               0.0,
-              null
+              0
             ],
             "head_back_mm": [
               0.0,
@@ -2755,11 +2760,11 @@
         "checks": {
           "join_mm": {
             "first": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ],
             "last": [
-              0.0,
+              0.01,
               "lowerarm_l"
             ]
           },
@@ -2775,7 +2780,7 @@
             ],
             "head_deg": [
               0.0,
-              null
+              0
             ],
             "head_back_mm": [
               0.0,

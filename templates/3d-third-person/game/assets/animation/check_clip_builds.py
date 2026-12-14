@@ -110,9 +110,7 @@ BUILDS = {
 }
 # Builds that cannot make their committed files today, each with the issue that fixes it: skipped unless named in
 # `--only`, and printed, so the gap stays in sight. Take a build off when its issue lands.
-KNOWN = {
-    "melee": "kit #1493: the build fails its rifle checks since #1399 changed the rifle clips and the torso skin",
-}
+KNOWN = {}
 # Builds whose files only Windows makes again (the committed files were built there): skipped elsewhere unless named in
 # `--only`. Blender's floats differ in the last bit between platforms, and this build's search for a pose turns that
 # into another pose: on Linux its aim and shot clips come out up to 0.007 apart in a bone's rotation (kit #1481).
