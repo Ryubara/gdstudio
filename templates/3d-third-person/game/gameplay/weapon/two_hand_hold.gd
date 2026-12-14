@@ -41,30 +41,18 @@ const STANCE_SCRIPT := preload("res://gameplay/weapon/two_hand_stance.gd")
 const _MODIFIER_PREFIX := "TwoHandHold_"
 ## The share of a magazine's way out of the gun that is straight down the magazine well.
 const _WELL_SHARE := 0.4
-## The left hand's way from the hand guard to the magazine, as shares of it: its four fingers
-## open by the first (the knuckles over its first half, then the rest, as the hand starts down),
-## it is off the hand guard by the second, beside the magazine by the third and on it by the
-## fourth; the fingers close on the magazine after that.
+## The left hand's way from the hand guard to the magazine (shares): fingers open by the first,
+## off the hand guard by the second, beside the magazine by the third, on it by the fourth.
 const _WAY_OPEN := 0.1
-## How far the left hand drops while its knuckles open, before it moves off the hand guard.
-const _LET_GO_DROP := 0.006
-## What a finger's first bone (the knuckle's) has in its name: those open first.
-const _KNUCKLE := "_01_"
+const _LET_GO_DROP := 0.006  # drop while knuckles open before leaving the hand guard
+const _KNUCKLE := "_01_"  # knuckle bone token: those open first
 const _WAY_DOWN := 0.3
-## The shares of that way over which the thumb goes from its place on the hand guard to its place
-## behind the magazine.
-const _WAY_THUMB := Vector2(0.2, 0.5)
+const _WAY_THUMB := Vector2(0.2, 0.5)  # shares for thumb to move behind the magazine
 const _WAY_BESIDE := 0.7
 const _WAY_ON := 0.88
-## The share of a freed hand's way off the gun that takes it down under the hand guard (the
-## reload's own first steps); over the rest it goes out to `free_clearance`.
-const _FREE_DOWN := 0.6
-## How many times at most the left shoulder is brought to the hand guard and the butt to the skin
-## in one frame.
-const _PASSES := 3
-## How far the push to the skin may move in a frame before the shoulder's reach is worked out
-## again for it, in metres.
-const _PUSH_STEP := 0.003
+const _FREE_DOWN := 0.6  # share of a freed hand's way off the gun before going to `free_clearance`
+const _PASSES := 3  # max shoulder-reach / butt-skin passes per frame
+const _PUSH_STEP := 0.003  # metres a skin push may move before re-solving shoulder reach
 
 @export_group("Nodes")
 ## The character holding it. Empty: the `Model` slot's parent.
@@ -99,12 +87,13 @@ const _PUSH_STEP := 0.003
 ## The most the chest leans (from its rest, the way the clip has it) while the gun is up: a chest
 ## that leans more (a crouch's hunch) is raised toward this as the gun comes to the shoulder.
 @export_range(0.0, 90.0, 0.5, "suffix:deg") var aim_lean_limit := 25.0
-## The most the trunk leans forward on average (the line from the pelvis to the neck, in the
-## model's space) at the low ready while the character runs on its feet (`HoldCarry.STATES`,
-## from the walk's speed to the run's): a run or a sprint that leans more is raised toward this,
-## so the rifle is carried upright (kit #1348; the run leaned 13 degrees and the sprint 14). Not
-## standing or walking, in a crouch, a slide, a vault or lying down.
+## The most the trunk leans forward on average at the low ready while jogging (`HoldCarry.STATES`,
+## walk to run speed; kit #1348), and at a full sprint (`sprint_carry_lean_limit`).
 @export_range(0.0, 90.0, 0.5, "suffix:deg") var carry_lean_limit := 9.0
+@export_range(0.0, 90.0, 0.5, "suffix:deg") var sprint_carry_lean_limit := 18.0
+## Stride-synced pocket bob (m) and roll/yaw rhythm (deg) while sprinting at the low ready.
+@export_range(0.0, 0.05, 0.001, "suffix:m") var sprint_bob_position := 0.006
+@export_range(0.0, 15.0, 0.5, "suffix:deg") var sprint_bob_degrees := 1.5
 ## How long the upright carry takes to come in or go (a crouch, a slide), in seconds.
 @export_range(0.0, 2.0, 0.01, "suffix:s") var carry_time := 0.25
 ## `butt_margin` while carried upright (`carry_amount()`): at 1 cm the straightened spine put the
@@ -540,6 +529,10 @@ func place(skeleton: Skeleton3D, spine_top := Transform3D(), has_top := false) -
 	if side > 0.0:
 		pocket.x = lerpf(pocket.x, -pocket.x - left_pocket_in, side)
 		turn = turn.slerp(LeftShoulder.mirrored(turn), side)
+	var bob_share := (1.0 - _raised) * (1.0 - _down) * (1.0 - _freed) * (1.0 - _blow.amount)
+	if _carry.sprint > 0.0 and bob_share > 0.0:
+		pocket += _carry.bob_offset(sprint_bob_position, bob_share)
+		turn = _carry.bob_turn(sprint_bob_degrees, bob_share) * turn
 	var basis_now := Basis(turn)
 	# The frame the pockets are given in: the chest's turn about the up axis, and `pocket_lean` of
 	# the rest of its turn from its rest (a lean forward, back or aside).
@@ -752,6 +745,7 @@ func _step(delta: float) -> void:
 		_raised = posed_aim
 		_freed = posed_free
 		_carry.amount = posed_carry
+		_carry.sprint = 0.0
 		_blow.amount = posed_blow
 	_kick = move_toward(_kick, 0.0, delta / maxf(kick_recover_time, 0.001))
 

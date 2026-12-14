@@ -72,10 +72,10 @@ func test_sprinting_zooms_the_view_out_and_widens_it_and_stopping_brings_it_back
 	_settle()
 	assert_float(_rig.sprint_blend()).is_equal(1.0)
 	assert_float(_rig.current_distance()).is_equal_approx(_rig.distance + 0.4, 0.001)
-	assert_float(_rig.current_fov()).is_equal_approx(62.0 + 6.0, 0.001)
+	assert_float(_rig.current_fov()).is_equal_approx(62.0 + 9.0, 0.001)
 	# The lens that draws the scene follows (the Phantom Camera host copies it).
 	await InputSim.ticks(get_tree(), 4)
-	assert_float(_camera.fov).is_equal_approx(68.0, 0.5)
+	assert_float(_camera.fov).is_equal_approx(71.0, 0.5)
 	InputSim.key(KEY_SHIFT, false)
 	InputSim.key(KEY_W, false)
 	await InputSim.ticks(get_tree(), 40)
@@ -112,13 +112,9 @@ func test_sprint_zoom_speed_is_how_fast_the_zoom_blends() -> void:
 	assert_float(_rig.sprint_blend()).is_equal_approx(0.0, 0.001)
 
 
-func test_the_sprint_shake_is_off_by_default_and_stays_inside_its_amplitude() -> void:
+func test_the_sprint_shake_is_subtle_by_default_and_turns_off_at_zero() -> void:
 	await _sprint()
 	_settle()
-	for _step in 60:
-		_rig.advance(1.0 / 60.0)
-		assert_vector(_rig.current_shake()).is_equal(Vector3.ZERO)
-	_rig.sprint_shake_amplitude = 0.3
 	var peak := Vector3.ZERO
 	for _step in 180:
 		_rig.advance(1.0 / 60.0)
@@ -126,10 +122,15 @@ func test_the_sprint_shake_is_off_by_default_and_stays_inside_its_amplitude() ->
 		peak = Vector3(
 			maxf(peak.x, absf(shake.x)), maxf(peak.y, absf(shake.y)), maxf(peak.z, absf(shake.z))
 		)
-	# Pitch peaks at the amplitude, the turn at half of it and the roll at two thirds.
-	assert_float(peak.x).is_between(0.27, 0.3001)
-	assert_float(peak.y).is_between(0.13, 0.1501)
-	assert_float(peak.z).is_between(0.18, 0.2011)
+	# Pitch peaks at the amplitude (0.28), the turn at half of it and the roll at two thirds.
+	assert_float(peak.x).is_between(0.24, 0.2801)
+	assert_float(peak.y).is_between(0.11, 0.1401)
+	assert_float(peak.z).is_between(0.16, 0.188)
+	_rig.sprint_shake_amplitude = 0.0
+	_settle()
+	for _step in 60:
+		_rig.advance(1.0 / 60.0)
+		assert_vector(_rig.current_shake()).is_equal(Vector3.ZERO)
 
 
 func test_the_shake_frequency_and_blend_are_live() -> void:
@@ -142,8 +143,8 @@ func test_the_shake_frequency_and_blend_are_live() -> void:
 	assert_float(_rig.shaker.level_of(&"sprint")).is_equal_approx(0.5, 0.001)
 	_settle()
 	assert_float(_rig.shaker.level_of(&"sprint")).is_equal(1.0)
-	# The pitch bobs at the frequency: three bobs a second, then six.
-	assert_int(_pitch_bobs_in_a_second()).is_between(2, 3)
+	# The pitch bobs at the frequency: about 3.33 bobs a second, then six.
+	assert_int(_pitch_bobs_in_a_second()).is_between(3, 4)
 	_rig.sprint_shake_frequency = 6.0
 	assert_int(_pitch_bobs_in_a_second()).is_between(5, 6)
 
