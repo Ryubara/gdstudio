@@ -46,6 +46,26 @@ sharpen that one. Only when nothing fits do you make a new section, and only whe
   folding the old lessons each made their own sections, so main got two `#simulator` sections, overlapping sections of
   `gamedev/testing.md` and two pages on running GdUnit4. **Seen:** gdstudio #770, 2026-11-07 (fix: `gdunit-tests.md`
   was folded into `running-gdunit.md` and the duplicate sections merged before each pull request landed).
+- **Approach:** Prove how `gds learn` or `gds brief` ranks on a small kit of the test's own (`tmp_path`), and let a
+  case on the live kit's pages assert what the agent sees (the five `gds learn` prints, the brief's lines) or a place
+  held by a clear margin. **Watch out for:** the live pages grow every day; words that say a phrase ("fails in a full
+  run and passes alone") scored no better than a long section with each word scattered, so `ui-input-tests.md#leaks`
+  fell from third to fourth by 0.001 when main's pages grew, and CI failed on a pull request that changed none of
+  them. **Seen:** gdstudio #1471, 2026-11-13 (fix in PR #1485: adjacent word pairs count, `lessons.PAIR_BONUS`, proved
+  on a fixed kit; the live split case asserts the five).
+- **Approach:** When an entry names a file (a test, a script) that another section already names, run `gds brief` for
+  the issue the entry comes from and check that both sections are among its lines. **Watch out for:** a brief gave a
+  path the issue names only its one closest mentioning section, so a new on-topic entry beside the code pushed the
+  cause's section out: `third-person/ai.md#proof`, naming `test_ai_section.gd`, took the place of
+  `ui-input-tests.md#leaks` in #1357's brief, and the issue's words alone ranked leaks ninth. **Seen:** gdstudio PR
+  #1474, 2026-11-14 (fix in PR #1517: two mentioning sections per path, `lessons.MENTIONS_PER_PATH`).
+- **Approach:** Link to another section by a short name (its title, or the page and anchor) rather than a phrase
+  that retells its subject, and run `gds brief` for the issues the touched sections came from after the edit.
+  **Watch out for:** link text counts as the section's own words, so a pointer line can lift a long section past one
+  a brief needs: `rifle-hands.md#rifle-hands` gained "the arms out of the chest on either lean", passed
+  `parts-cost.md#parts-cost` at the sixth line of #1435's brief, and the kit's pytest failed on the merged head.
+  **Seen:** gdstudio PR #1505, 2026-11-14 (fix: the pointer was dropped, as `peek.md#left-shoulder` already links
+  there).
 
 ## An entry {#rule}
 
@@ -80,6 +100,12 @@ on the [corrections log](maintainer-corrections.md). The old form (`**Rule:** ..
   several numbers) or start a new entry. **Watch out for:** both sides of a conflict kept whole made a 973-character
   entry, and one more source on a long entry 1026, so the merge commit and a docs commit were refused by pre-commit.
   **Seen:** gdstudio #970, 2026-11-11 (`running-gdunit.md`, `online-client.md`; both folded or split, the check passed).
+- **Approach:** Count the 900 characters with the `Seen:` part: when a new case does not fit, tighten the wording and
+  fold the dates, and when that is not enough split the entry in two by subject, each with its own approach and its
+  sources (as `gdscript.md#names-and-types` split its shadowing entry), or give the new case an entry of its own. Never
+  cut a case, a source or the words that teach the approach to make room. **Watch out for:** an entry with a long
+  `Seen:` list has no room for a new case, and several agents cut an entry's wording to fit one, losing what it taught.
+  **Seen:** gdstudio PR #1454 and PR #1460, 2026-11-14 (the shadowing entry split by #1514).
 
 ## A section {#section}
 
@@ -154,10 +180,16 @@ and of a task agent's prompt, the corrections log), names it as `<page>#<anchor>
 
 ## Page size {#size}
 
-A page holds at most 50 KB. When one nears it, the simplest move is one subject to a sibling page (as `landing.md`
-left `starting-work.md` and `ai-online.md` left `third-person/ai.md`), with a short section left behind for each moved
-`{#anchor}`; a topic that has outgrown its page altogether becomes a folder of subpages (as `gamedev/audio/` did).
-Those are the times a learning makes a new page. The check names the page and its size.
+A page holds at most 50 KB: 51,200 bytes as the check counts them (`MAX_PAGE_KB` in `lessons.py`, for the pages under
+`docs/`), so a 50.5 KB page still passes. When one nears it, the simplest move is one subject to a sibling page (as
+`landing.md` left `starting-work.md` and `ai-online.md` left `third-person/ai.md`), with a short section left behind for
+each moved `{#anchor}`; a topic that has outgrown its page altogether becomes a folder of subpages (as `gamedev/audio/`
+did). Those are the times a learning makes a new page. The check names the page and its size. The pages near the limit
+are listed by `python .github/scripts/mistakes.py near` (every page within 2 KB of it, with its size; `check` prints the
+same lines as warnings that do not fail, gdstudio #1542): read that list, never a list kept by hand. The section left
+behind is a short note, `Moved to [Title](new-page.md#anchor).`, linking to the same anchor on its new page (or a
+`<!-- moved: -->` note and one link): `gds brief` and `gds learn` follow it and name the new page, and an issue naming an
+anchor whose pointer was removed later still finds the one section that holds it (`lessons.moved_to`, gdstudio #1471).
 
 - **Approach:** Split a page that is filling up at about 40 KB, not at the limit: make a folder of subpages by subject,
   named apart from the page (`third-person/` beside `third-person-template.md`), with its own `index.md`; keep the old
@@ -167,20 +199,29 @@ Those are the times a learning makes a new page. The check names the page and it
   its path (grep `.github`, `.claude`, `python`) learns the folder in the same pull request; a subpage titled like the
   one section it holds repeats its anchor, which the check refuses. **Seen:** gdstudio #983, #1029 (templates);
   #1016 (`clips.md`); #1067 (`audio-mixing/`); #1115 (`corrections-log/`); #1123 (`multiplayer-server/`).
-- **Approach:** Before adding to a page, read its size (`wc -c`): over about 45 KB, move one subject to a sibling page
-  first, in the same pull request, rather than a whole folder split; say in its reason line which page it left.
-  **Watch out for:** nothing on a page says it is near the limit, so entries kept landing on `online-client.md`,
-  `third-person/ai.md` and `hooks.md` until each sat within a few hundred bytes of 50 KB and the next entry, or a
-  merge of two that each fitted, failed the check. **Seen:** gdstudio #1193 (PR #1199), #1198 (PR #1223), #1208
-  (PR #1219) and #1222 (PR #1227), 2026-11-11.
+- **Approach:** Before adding to a page, run `mistakes.py near` and read its size (`wc -c`): over about 45 KB, move one
+  subject to a sibling page first, in the same pull request, rather than a whole folder split; say in its reason line
+  which page it left. **Watch out for:** nothing on a page says it is near the limit, so entries kept landing on
+  `online-client.md`, `third-person/ai.md` and `hooks.md` until each sat within a few hundred bytes of 50 KB and the
+  next entry, or a merge of two that each fitted, failed the check. **Seen:** gdstudio #1193 (PR #1199), #1198 (PR
+  #1223), #1208 (PR #1219) and #1222 (PR #1227), 2026-11-11; #1267 and #1191, 11-12 (each split
+  `tools/blender/animation.md` its own way: before a split, look for an open pull request splitting the same page);
+  PR #1440, 11-14 (a brief's hand-kept list of full pages was stale; `mistakes.py near` replaced it, #1542).
 - **Approach:** After merging main into a branch that adds to a page, run `python .github/scripts/mistakes.py check`
-  on the merge result; when the page is over 50 KB, move the branch's own section to a subpage of its subject and leave
-  a pointer under the old anchor. **Watch out for:** each side was under the limit, so neither pull request's checks
-  saw it; only the merge put `hooks.md` over 50 KB, and the branch could not land. **Seen:** gdstudio #1202, 2026-11-11
-  (the hold section moved to `hooks-hold.md`, a pointer stays at `hooks.md#hold`; the check passed); gdstudio #1298,
-  2026-11-11 (main had `own-animation.md` at 49.8 KB, so the branch's `#audit-bodies` table moved to
-  `body-crossings.md`); gdstudio #1254 (PR #1315), 2026-11-12 (main's tracer and rifle entries left `shooting.md` at
-  50.5 KB, so the branch's melee section moved to `third-person/melee.md`).
+  on the merge result; when the page is over 50 KB, look for an open pull request splitting it (`gh pr list --search
+  <page>`), then move the branch's own section to a subpage of its subject and leave a pointer under the old
+  anchor. **Watch out for:** each side was under the limit, so neither pull request's checks saw it; only the merge
+  put the page over. **Seen:** gdstudio #1202 (`hooks.md`, the hold section moved to `hooks-hold.md`) and #1298
+  (`own-animation.md`), 2026-11-11; #1254 (PR #1315), 11-12 (`shooting.md`, melee moved to `third-person/melee.md`);
+  #1490 (PR #1516), 11-14 (main grew `weapon-pickups.md` to 51,094 bytes after the branch's base; the paragraph was
+  dropped); PR #1474, 11-14 (its split clashed with #1488's move of the same section and was thrown away).
+- **Approach:** When a split turns one long section into many (a table's rows into sections), give each new section an
+  anchor no other page has (`-part`) and run the full pytest: `test_moved_sections.py` pins real `gds brief` results.
+  A pinned section that drops gets a real cross-link that names its subject, never a reworded test. **Watch out for:**
+  the ranking weighs a word by how few sections hold it, so 42 new sections full of "peek", "hold" and "node" pushed
+  `parts-cost.md#parts-cost` out of the brief for #1435 (it was sixth, 0.5 points clear of the seventh); a reused
+  anchor such as `#ragdoll` would make the moved-section lookup ambiguous. **Seen:** gdstudio #1457, 2026-11-14
+  (the template's table of parts moved to `third-person/*-parts.md`; fix: `parts-cost.md` links the parts pages).
 
 ## Where the entry is named {#named}
 

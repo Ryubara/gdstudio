@@ -13,8 +13,8 @@ can be replaced alone.
 | `Player` | `gameplay/player/player.tscn` | The human's character: the dressed character with its `PlayerInput`. It joins the group `player` (the HUD, the minimap and camera zones look for it), starts at a `SpawnPoint` of that group and again when it falls out of the map, and holds `input_enabled` and `ragdoll_key`. |
 | `CharacterTuning` | `gameplay/player/player_tuning.tres` | Every number a developer tunes, grouped, with ranges and units (below). A copy of the file gives a second feel. |
 | `PlayerCamera` | `ui/player_rig/player_rig.tscn`, `gameplay/player/player_camera.gd` | A thin wrapper that sets the follow, orbit and wall settings on a Phantom Camera (`FollowCamera`) and turns it to the orbit input. Tune this node, never `Camera`. |
-| `Ragdoll` | `gameplay/character/character_ragdoll.gd`, a node of `character_dressed.tscn` | Makes physical bones on the skeleton of the `Model` slot, from the model's own bones, on the character's first death, taking a set the `RagdollPool` (`ragdoll_pool.gd`) made after the level loaded (a character that never dies never carries them; one freed gives them back), and holds the skeleton while the player is dead. Nothing it makes is saved in a scene; its exports are the body's mass, damping, joint range, how many times each joint is held (`hinge_passes`, `cone_passes`: the extra joints are `ragdoll_braces.gd`), layers and get-up time. |
-| `CharacterAnimation` | `gameplay/character/character_animation.gd` | Builds an `AnimationTree` from the player's state and plays any other clip on request. |
+| `Ragdoll` | `gameplay/character/character_ragdoll.gd`, its parts beside it: `ragdoll_joints.gd`, `ragdoll_rig.gd`, `ragdoll_braces.gd`, `ragdoll_pool.gd`, `ragdoll_pose.gd`, `ragdoll_drawing.gd` | Makes physical bones on the skeleton of the `Model` slot, from the model's own bones, on the character's first death, taking a set the `RagdollPool` (`ragdoll_pool.gd`) made after the level loaded (a character that never dies never carries them; one freed gives them back), and holds the skeleton while the player is dead. `RagdollJoints` holds the body/joint geometry, capsule fitting, joint setup and limit clamping; `RagdollRig` builds, joins, applies materials to and pools the simulator. Nothing it makes is saved in a scene; its exports are the body's mass, damping, joint range, how many times each joint is held (`hinge_passes`, `cone_passes`: the extra joints are `ragdoll_braces.gd`), layers and get-up time. |
+| `CharacterAnimation` | `gameplay/character/character_animation.gd`, its parts beside it: `body_machine.gd`, `weapon_layers.gd`, `action_layer.gd`, `tree_clock.gd`, `tree_parts.gd` | Builds an `AnimationTree` from the player's state and plays any other clip on request. The node keeps the inspector settings, the signals, the build order and what the game reads; `BodyMachine` builds the body's state machine, `WeaponLayers` the weapon layer (grip, aim, shots, reload) and sets it every frame, `ActionLayer` the one-shot of the actions, `TreeClock` hands the tree's clock to the AI's animation throttle, and `TreeParts` makes the clip nodes and bone filters. |
 | `WeaponDef`, `Weapon`, `WeaponLoadout`, `Projectile`, `Target` | `gameplay/weapon/`, `gameplay/projectile/`, `gameplay/target/` | A weapon is a `WeaponDef` resource (`pistol.tres`, `fists.tres`: every number of a shot, the magazine, reserve and reload, its clips and sounds). A `Weapon` fires the one it holds along the ray its character aims by, the crosshair's for the player (pooled `Projectile` spheres, a hitscan ray, which `WeaponDef.hitscan` turns any weapon's shots into, or a blow), counts the ammunition, reloads and clicks when empty; a `WeaponLoadout` switches between the slots and the empty hands; a projectile pushes physics bodies and bounces or stops, and a `Target` falls over when it is hit. A definition names its model and muzzle under the `Model` slot, so a game adds a weapon with a `.tres` and a model node. |
 | `HitZones`, `HitReaction` | `gameplay/hit_zones/`, `gameplay/character/hit_reaction.gd`, nodes of `character_dressed.tscn` | The body parts a shot can hit (a `HitZone` shape each on a bone: `zone`, `bone`, `offset`, `damage_multiplier`, `enabled`), looked for only when a shot meets the capsule, and how the body answers a hit: `death_push`, `push_most_speed`, `lying_push`, the flinch (`flinch_enabled`, `flinch_push`, `flinch_most_speed`, `flinch_strength`, `flinch_time`, `flinch_hold`). |
 | `Impacts` | `world/world.tscn`, `gameplay/impacts/impacts.tscn` | Where a shot lands: a mark on the body it hit (it rides the body and goes with it), an effect and a sound by the kind of surface. A projectile reports its hit to it (the group `impacts`); `WeaponDef.impacts` and `Projectile.impact_effects` switch it off. Its numbers (how long marks last, how many, their size and material) and one `ImpactSurface` node a surface (`Default`, `Wood`, `Metal`, `Target`) are in the inspector, each with an `EffectDef` (the burst and the sound, played by the `EffectEmitter`); a body names its surface with the metadata `surface` or a group. |
@@ -80,7 +80,8 @@ It is part of the body's step (`CharacterSlide`, `gameplay/character/character_s
 body by sending a command with `crouch` at speed, and `CharacterState.slide` holds its state. Every number is in its
 `SlideTuning` (`gameplay/player/slide_tuning.tres`, the Player's `slide_tuning`; below); the camera's slide view is on
 `PlayerCamera` (Slide group: 5 degrees wider over a quarter of a second); the clips are `CharacterAnimation`'s
-`slide_start_clip`, `slide_clip` and `slide_exit_clip`. Turn it off with its `enabled`. Where the numbers come from
+`slide_start_clip`, `slide_clip` and `slide_exit_clip` (the exit stretched to `slide_exit_time`, 0.85 s, so the body
+rises into the run over most of a second). Turn it off with its `enabled`. Where the numbers come from
 (shipped games' slides, with sources) is in the kit's `docs/engines/godot/third-person/character.md` (Sliding).
 
 ## Commands: what moves the body {#commands}
@@ -137,7 +138,7 @@ defaults come from shipped games, with the sources in the kit's `docs/engines/go
 | Group | Settings (default) |
 | --- | --- |
 | Crawl | crawl speed (1.0 m/s), the share of it backwards (0.7) and sideways (0.8), acceleration (10) and deceleration (12), turn speed on the ground (3 rad/s), crawling while going down and up (off) |
-| Getting down and up | the time to lie down (0.5 s) and to get up to crouch (0.7 s), the time off a ledge before a lying body gets up (0.15 s) |
+| Getting down and up | the time to lie down (0.5 s) and to get up to crouch (0.7 s), the time off a ledge before a lying body gets up (0.15 s); the weapon in the hands (the pistol's grip, the rifle's two-hand hold) is put away and brought back over the same times |
 | Body | the lying capsule's height (0.6 m) and radius (0.28 m), the camera target's height lying (0.55 m) |
 | Aim | aiming (on) and firing (on) lying down, the share of the weapon's spread (0.5), the share of the crawl kept aiming (0.5), the aim turn (6 rad/s), how far it looks up (12 degrees) and down (40) |
 | Input | toggle, hold, or a hold of crouch (`crouch_hold_time`, 0.5 s) with a press of crouch to get up; a jump press (on) and a sprint press (on) get up |
@@ -186,7 +187,9 @@ A `PhysicsProp` has a `push_speed` of its own: the cubes of the map are 60 kg, g
 m/s, so the character (15 percent faster than the cube, to stay against it) walks slowly into them and the push clip
 plays for as long as it keeps going (0 leaves a prop to the character's push strength, as the spheres are). The pistol's
 definition (`gameplay/weapon/pistol.tres`) holds the shot's numbers: fire rate (4 a second), semi or full automatic,
-spread, damage (34 before the hit zone's multiplier), aim range, the push it gives a body (40 N·s), the magazine (12),
+spread (none on a first shot from rest; `spread`, `first_shot_spread`, `spread_build_shots` and
+`spread_recovery_time` say how it grows over shots in a row and falls back), damage (34 before the hit zone's
+multiplier), aim range, the push it gives a body (40 N·s), the magazine (12),
 the reserve (36, at most 96, filled by a `Pickup` of `pistol_ammo`), the reload (1.6 s, by itself when the magazine is
 empty), the switch (0.2 s down, 0.25 s up), the projectile's speed (45 m/s), size, colour, gravity (0, so it flies
 straight at the crosshair), lifetime and bounces, the clips and the sounds (five shots at a small random pitch, two
@@ -330,13 +333,26 @@ saved into a scene file. The body is a state machine: `ground` (a blend space on
 `crouch` (a blend space of the crouch idle and the crouch walk), `prone` (the template's own prone idle and crawl,
 `prone/Prone_Idle` and `prone/Crawl_Fwd` from `assets/animation/prone/`: the crawl replaces the idle over `blend_time`
 as soon as the body moves and plays at `ground speed / crawl_clip_speed` (0.618 m/s, its stride), backwards when the
-body moves away from the way it faces), `jump`, `fall`, `land`, `push` and the slide's three clips (`slide_start`,
-which runs into the `slide` loop, and `slide_exit`, played when a slide ends standing, which runs into `ground`).
-Going down plays `prone/Crouch_To_Prone` over the body for the prone tuning's `enter_time`, getting up
-`prone/Prone_To_Crouch` for its `exit_time`. Lying, the weapon is put away (its model hidden, the grip off) because the
-fists carry the body; aiming brings it back. A model whose body needs prone clips of its own (the male mannequin's,
-kit #1090) gets them from the Animation's `prone_libraries`, by the model's scene file; the vault clips come a body the
-same way, from `vault_libraries` (kit #1294).
+body moves away from the way it faces), `jump`, `fall`, `land`, `push` and the slide's three clips (`slide_start`, which
+runs into the `slide` loop, and `slide_exit`, played when a slide ends standing, which runs into `ground`). The jog
+alone reaches 5.2 m/s where the sprint alone starts, so the ground space crosses that seam over
+`GaitSettings.gait_change_time` (0.1 s, kit #1578): speeding up into a sprint blends the legs over six ticks instead
+of swapping them in one. The jump's three states
+pick their clips by the body's numbers (`JumpAnimation`, kit #1371): `jump` the standing take-off, or from
+2.5 m/s the run's take-off off the foot that is down (`Jump_Start_Run_L` or `_R`); `fall` the rise, the top and the fall
+blended by vertical speed; `land` the soft landing, the hard one from 9 m/s of fall (`Land_Hard`, played through its
+settle while the body stands; the controller holds the body until its control frame, `CharacterTuning.hard_land_time`,
+kit #1535) or, landing asked to run, `Land_To_Jog`, which hands over to the jog on its right foot. Every choice is in
+the Animation's `gait_settings` (`GaitSettings` > Jump; off, the three clips of `jump_clip`, `air_clip` and `land_clip`
+alone). Going down plays `prone/Crouch_To_Prone` over the body for the prone tuning's `enter_time`, getting up
+`prone/Prone_To_Crouch` for its `exit_time`, each at full weight from its first frame with the momentum blend carrying
+the pose the body was in into it (gdstudio #1568), and its last pose out into the state under it (gdstudio #1576). A
+crouch or a stand at rest plays `gds/Stand_To_Crouch` or `gds/Crouch_To_Stand` the same way, and getting up with crouch
+let go goes on from the crouch into `gds/Crouch_To_Stand`; a move, a jump or a slide asked for meanwhile ends the clip
+on its frame (the Animation's `gait_settings`, `GaitSettings` > Stance changes). Lying, the weapon is put away (its
+model hidden, the grip off) because the fists carry the body; aiming brings it back. A model whose body needs prone
+clips of its own (the male mannequin's, kit #1090) gets them from the Animation's `prone_libraries`, by the model's
+scene file; the vault clips come a body the same way, from `vault_libraries` (kit #1294).
 
 Aiming lying down plays the held weapon's prone aim clips inside the prone state, over the idle and the crawl from
 `spine_01` up, blended by the look: the `WeaponDef`'s `prone_aim_clip`, `prone_aim_up_clip` and `prone_aim_down_clip`
@@ -425,13 +441,14 @@ is tuned in its inspector while the game runs:
 | --- | --- | --- |
 | `grip_pose`, `trigger_pose` | `pistol_grip_pose.tres`, `pistol_trigger_pose.tres` | The right hand on the grip with the index finger along the frame, and the index finger on the trigger, blended in as the character aims. |
 | `trigger_way_pose` | `pistol_trigger_way_pose.tres` | Where the index finger is half-way between the frame and the trigger: it goes round by this pose, clear of the left thumb, never straight. |
-| `trigger_way` | `pistol_trigger_way.tres` (the male body's in his fit) | The poses the index finger passes through between the frame and the trigger with both hands on the pistol: off the frame to its own side, its last two bones bent there, then into the trigger guard, clear of the guard and the left hand all the way. Written by `tools/hold/solve_pistol_trigger_way.gd`; when it is set, two-handed, `trigger_way_pose` is not used. |
+| `trigger_way` | `pistol_trigger_way.tres` (the male body's in his fit) | The poses the index finger passes through between the frame and the trigger with both hands on the pistol: clear of the guard and the left hand all the way (no deeper than the finger is where it holds). Planned by `tools/hold/plan_trigger_way.py` (the rifle's planner) on what `tools/hold/solve_pistol_trigger_way.gd --dump=` writes, then checked and written by `solve_pistol_trigger_way.gd --way=`; when it is set, two-handed, `trigger_way_pose` is not used. |
 | `thumb_pose` | `pistol_thumb_pose.tres` | The right thumb while the left hand is on the pistol: on the root of the left thumb, which takes its place on the frame. |
 | `thumb_way_pose` | `pistol_thumb_way_pose.tres` | Where the right thumb is half-way between the frame and the left thumb's root: lifted clear of the frame's rear edge, which the straight blend passed through. Set by hand. |
 | `support_pose` | `pistol_support_pose.tres` | The left hand on the pistol and over the right hand, used while aiming or firing. |
 | `support_marker` | `SupportHand` | The weapon's child the left hand's bone is brought to; move the marker in `pistol_held.tscn` and the hand follows. |
 | `support_arm`, `support_elbow` | the left arm's three bones, (0.6, 0.6, 0.2) | The bones that reach, and where the elbow points in the model's space. |
 | `carry_arm`, `carry_arm_out` | `upperarm_r`, 8 deg | The weapon's arm and how far it is held out from the body while the weapon is carried, so the grip's foot clears the thigh; it goes back as the character aims or reloads. |
+| `ArmCarry` node: `settings` | `pistol_arm_carry.tres` | Keeps the carried pistol on one carry while running: each arm bone follows its clip's average (0.3 s) and keeps a share of its swing (0.35, at most 30 degrees; the other arm 0.7, at most 50), so the gun moves with the stride and is never thrown up by the head or out to the side. It fades as the character aims. |
 | `open_pose`, `support_way` | `pistol_open_pose.tres`, (0.008, -0.03, 0.051) | The left hand's way off the pistol and back onto it: its fingers opened where it holds, and the line the opened hand leaves along, in the weapon's space, to where the clip's arm takes it. Both are solved together. |
 | `free_release_time`, `free_return_time` | 0.2 s, 0.12 s | How long the left hand takes off the weapon, and back onto it, for an action that reaches with it and leaves the aim up (`free_hand(seconds)`). Using a door or a lever takes the aim down for its time, which lets the hand go by itself; the rifle's hold (`TwoHandHold`, Free hand group) lets its left hand go for the same reach and takes the gun down in the right hand (`free_pitch` 50 deg, `free_yaw` 0, `free_clearance`, 0.16 s and 0.26 s). |
 | `magazine_pose` | `pistol_magazine_pose.tres` | The left hand's fingers while the heel of its palm pushes the magazine in. |
@@ -489,13 +506,15 @@ a library (`vault`) and play `vault/Vault_Low`. `tools/capture/vault_study.tscn`
 ### Fixed library clips {#fixed-clips}
 
 `assets/animation/fixed/fixed.glb` holds three of the library's clips with one arm swung a few degrees clear of the
-shin it passed through on the template's bodies: `Jump_Land` and `Slide_Exit`, which the character plays
-(`land_clip`, `slide_exit_clip`), and `NinjaJump_Land`. Everything else in them is the library's. It also holds
+shin it passed through on the template's bodies: `Slide_Exit`, which the character plays (`slide_exit_clip`),
+`Jump_Land`, which it played until the landing became GDStudio's own (`gds/Land_Soft`, with the take-off
+`gds/Jump_Start` and the fall `gds/Jump_Fall`: `assets/animation/own/README.md`) and which is now that clip's
+stand-in, and `NinjaJump_Land`. Everything else in them is the library's. It also holds
 `Sword_Dash` and `Sword_Heavy_Combo`, which the template does not play: their thighs passed through each other as
 the body turns, so one leg is turned about the line from its hip to its ankle, which moves the knee and leaves the
 foot where the library has it (`CharacterClips.STAND_INS` names the library's own for these too). To play the
-library's own clip, set the clip in the inspector to the name `CharacterClips.STAND_INS` gives (`ual1/Jump_Land`,
-`ual2/Slide_Exit`). A body of your own with thicker or longer limbs may cross elsewhere: measure it with
+library's own clip, set the clip in the inspector to the name `CharacterClips.STAND_INS` gives (`fixed/Jump_Land`
+for `land_clip`, `ual2/Slide_Exit`). A body of your own with thicker or longer limbs may cross elsewhere: measure it with
 `assets/animation/limb_overlap.py` and add the clip to `assets/animation/fixed/build_fixed_clips.py` (its `README.md`
 says how).
 
@@ -526,10 +545,10 @@ The two mannequins, both animation libraries and Phantom Camera are third-party 
 and MIT for Phantom Camera. Give them a line on the game's Credits screen. The pistol and the rifle are GDStudio's own
 (MIT, from Deadnight's build scripts), with a `LICENSE.md` each in `assets/weapons/`. The prone and crawl
 clips are GDStudio's own too, on the Quaternius rig (`assets/animation/prone/README.md`), and so are the slide
-rack clip (`assets/animation/pistol/LICENSE.md`) and the six rifle clips (`assets/animation/rifle/README.md`): the
-low ready, the aim level, up and down, a shot and a reload, played on the upper body under the two-handed hold, the
-library `rifle`. The fixed clips (`assets/animation/fixed/`) are five of the library's clips with one arm or one leg
-moved, CC0 like the library, with their own `LICENSE.md`.
+rack clip (`assets/animation/pistol/LICENSE.md`) and the seven rifle clips (`assets/animation/rifle/README.md`): the
+low ready, the aim level, up and down, a shot and two reloads (with rounds left, and of an empty magazine), played
+on the upper body under the two-handed hold, the library `rifle`. The fixed clips (`assets/animation/fixed/`) are
+five of the library's clips with one arm or one leg moved, CC0 like the library, with their own `LICENSE.md`.
 
 ## Testing it in a browser
 

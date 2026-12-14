@@ -32,7 +32,9 @@ and the log ends with nothing `still in use` ([why](../engines/godot/audio.md#ca
 | `--out` | Write the frames to exactly this folder instead of the scratch folder below. |
 
 The frames go to `<workspace>/scratch/<repo>/<branch>/<name>/` as `<name>00000000.png`, `<name>00000001.png`, ...
-next to Movie Maker's `<name>.wav` and a `capture.json` holding the frame rate. The repository and branch come from
+next to Movie Maker's `<name>.wav`, a `capture.json` holding the frame rate and `godot.log`, the game's whole output
+(each line is also printed as `godot: ...`, the game's own `print` lines and errors with the engine's; gdstudio #1472).
+The repository and branch come from
 the folder `gds` runs in, never from `--project`, so run it from your task's worktree: a throwaway game made by
 `gds template game` is a git repository of its own, and naming the folder from it would put every agent's frames in
 the shared `scratch/template-check/main/`. The rule is the hooks' one: the repository is the git top level's name (for
@@ -90,9 +92,10 @@ scale them down. Godot's `ERROR` lines are printed and flagged: a capture with e
 - **Approach:** When a tour's printed lines are part of the proof (each step's name, a measured number), have the
   scene also write them to a file under the capture folder, or record with `gds godot -- --path <game> --write-movie
   ...`, which keeps the game's output in the terminal (Godot's
-  `--log-file <path>` after `--` keeps it in a file). **Watch out for:** `gds capture frames` keeps Godot's output
-  to itself and shows only its `ERROR` lines, so a tour's `print` step lines never appear and its log cannot be read
-  beside the frames. **Seen:** gdstudio #1111 (PR #1191), 2026-11-11; #1037 (PR #1239), 11-11.
+  `--log-file <path>` after `--` keeps it in a file). **Watch out for:** `gds capture frames` kept Godot's output
+  to itself and showed only its `ERROR` lines, so a tour's `print` step lines never appeared and its log could not be
+  read beside the frames. **Seen:** gdstudio #1111 (PR #1191), 2026-11-11; #1037 (PR #1239), 11-11; #1337 (PR #1385),
+  11-12 (fix: since gdstudio #1472 it prints every line and writes `godot.log` beside the frames).
 - **Approach:** Run `gds capture frames` on a game made from the template (`gds template test <t> --keep` or `gds
   template game <t>`), never on the template's own `game/` folder. **Watch out for:** a template's `game/` folder has no
   GdUnit4 and is not a game one opens (a new game gets its addons and its import when it is made), so a capture pointed
@@ -104,7 +107,15 @@ scale them down. Godot's `ERROR` lines are printed and flagged: a capture with e
   worktree's own `templates/<t>/game/` was never opened by the editor, so the run logged 547 errors and wrote
   `.godot` and `.import` files into the worktree; the 3D Third Person spawn pad ends 4.6 m ahead, so bodies filmed
   walking off it played their fall (`OWN_AHEAD`); and that offset, read from the camera at each turn's start while
-  it still looked back at the body, put later variants 6 m behind the spawn. **Seen:** gdstudio #1155, 2026-11-11.
+  it still looked back at the body, put later variants 6 m behind the spawn. **Seen:** gdstudio #1155, 2026-11-11;
+  #1442, 11-13 (a film from the template's own folder: the kit's audio and UI classes missing, 629 errors).
+- **Approach:** For a film that needs Godot's debug collision shapes, record with `gds godot -- --path <game>/game
+  --debug-collisions --write-movie <folder>/frame.png --fixed-fps 60 <scene>`, since `gds capture frames` has no
+  option for them. **Watch out for:** without the flag a film of shots passing through bodies shows the meshes only,
+  not the shapes the shots are tested against. **Seen:** gdstudio #1412 (PR #1432), 2026-11-13.
+- **Approach:** In a tour, hold for the whole stage an action that is a held button by default (crouch, unless
+  `crouch_toggle` is on), and release it to end the stage. **Watch out for:** the head tour tapped crouch, so its
+  "crouched" stages filmed a standing body. **Seen:** gdstudio #1351 (PR #1395), 2026-11-12.
 
 ## sheet {#sheet}
 
@@ -121,6 +132,12 @@ start, which by itself looks for a first frame numbered 0 to 4 only (Blender's `
 read as `legs` and frame 20001, and a folder starting at `16.png` is fine too; both failed before #1190). Frames
 recorded another way are renamed to that pattern first: a folder whose PNG files are named otherwise (`walk-front.png`)
 has no frames, and the error lists the files it skipped.
+
+- **Approach:** Build a strip of chosen ticks from a Movie Maker folder by the frames' names (PIL: open
+  `<name><number:08d>.png` for each tick, crop and paste), or tile the folder with `gds capture sheet --every`.
+  **Watch out for:** an ffmpeg `tile` over the folder picked frames other than the ticks the strip was meant to show,
+  so a before and after strip compared different moments. **Seen:** gdstudio PR #1570, 2026-11-15 (a PIL script
+  in the task's scratch made the strips).
 
 ## clip {#clip}
 
@@ -240,6 +257,16 @@ the new one (2 and 0).
   not a reference; written as `![clip](./clip.mp4)`, `--attach` turns it into the bare upload address that plays
   inline, so the old advice to write the bare address yourself misled. **Seen:** gdstudio #1154 (PR #1195), #1190
   (PR #1197) and #1203 (PR #1215), 2026-11-11 (the guard refused each, three times on #1215).
+- **Approach:** Look at the clip frame by frame around each change of state (a landing, a switch) even when a test
+  checks the pose there, and check the skinned pose against a capture of the drawn frame. **Watch out for:** a pose
+  check reads the bones at one point of the update and can pass while the drawn frame is wrong: the rifle hands were
+  drawn off the rifle for one or two frames at landings with the pose checks green. **Seen:** gdstudio #1369, 2026-11-13
+  (open as gdstudio #1464).
+- **Approach:** Film from a second camera (a side view) through a `SubViewport` of its own that shares the game's
+  world, over the game in a `CanvasLayer` (`tools/capture/responsive_tour.gd`), and leave the window's camera to the
+  game. **Watch out for:** `PlayerInput` reads the move keys against the viewport's current camera, so a side camera
+  made current turned the player's keys with it and the body ran where the keys did not ask. **Seen:** gdstudio
+  #1111, 2026-11-11 ([prone](../engines/godot/third-person/moves.md#prone)); #1565 (PR #1566), 2026-11-15.
 
 ## Attaching {#attaching}
 
@@ -340,6 +367,11 @@ repos/<owner>/<repo>/pulls/<N> -H 'Accept: application/vnd.github.html+json' --j
   loop point the player applies, so the clip compares files, not what the player hears; a run shorter than the loop
   never reaches its seam. **Seen:** gdstudio #1101, 2026-11-11 (the wind beds: a probe swapped the stream on the Wind
   player, Ambient bus, -20 dB, and the old bed and three candidates were cut from one Movie Maker track).
+- **Approach:** For a sound that replaces another, attach a Before clip and an After clip, each referenced on its own
+  line right under the `Before:` and `After:` lines of `## Screenshots`; a clip that alternates both can follow them.
+  **Watch out for:** the PR-create hook refuses a body whose only clip is a combined before-and-after one: it needs a
+  capture between `Before:` and `After:`. Cut both from the same tour in two games (old and new) so each event lands at
+  the same second. **Seen:** gdstudio #1414, 2026-11-13 (single shots, a burst and held fire of the pistol and rifle).
 
 ## What proves a feature {#feature-proof}
 
@@ -351,6 +383,14 @@ that agents run it -->
   to try it had become the default proof. **Seen:** Deadnight, 2026-11-01 (fix: agents prove features with GdUnit4 input
   simulation, autopilot bots, audio analysis and browser probes, and the `Stop` hook holds back a visual change without
   a capture ([Hooks](hooks.md#proof))).
+- **Approach:** Prove feel work (a turn, a stance change, a carry, a lean) by watching it at full speed before it
+  lands: main and the change side by side in one real-time recording, beside the recording or frames the report came
+  from; and put every time that shapes the move on the inspector, never in a const. **Watch out for:** #1566 and
+  #1570 proved responsiveness and per-tick bounds by numbers and every check passed, but nobody watched them play;
+  playing, the maintainer found five faults in one review (turns far too fast, the head moving with a lean reload,
+  stance pops, the slide exit pop, the pistol carry swinging), and the turn timing could not be tuned without code.
+  **Seen:** gdstudio #1574 to #1577, 2026-11-17 (fixes: PRs #1579, #1582, #1583, #1586, each with real-time before
+  and after clips; [found by playing](corrections-log/found-by-playing.md)).
 
 ## Before captures {#before-captures}
 
@@ -375,6 +415,11 @@ take it with `git checkout <rev> -- <file>` into a scratch checkout, never `git 
   started during the swap. **Seen:** Deadnight, 2026-11-03 (two cases; fix: a detached baseline worktree under scratch,
   the same capture scripts with `--label=before`); gdstudio #1346, 2026-11-12 (main's hold files swapped into a kept
   game for the `Before:` tour, which broke its clips' import twice before it filmed).
+- **Approach:** When a `Before:` is made by swapping old files into a kept game, take them from the branch's base commit
+  (`git merge-base HEAD origin/main`), not from `origin/main`, so the pair differs only by the change; `gds capture
+  frames` names frames `<name>00000000.png` after `--name` ([frames](#frames)), so give each side its own name. **Watch
+  out for:** `origin/main` moves after a branch is cut, so its files carry other pull requests' changes that the branch
+  does not have yet, and the pair shows them as part of the change. **Seen:** gdstudio PR #1509, 2026-11-14.
 
 ## Tests {#tests}
 

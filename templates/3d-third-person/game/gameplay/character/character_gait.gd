@@ -10,10 +10,18 @@ extends RefCounted
 ## The defaults, for a node with no settings.
 const DEFAULTS := preload("res://gameplay/character/gait_settings.tres")
 
+## Frames more the momentum blend starts again on into the crouch (`extra_settle()`).
+const CROUCH_SETTLE := 2
+
 var blend := GaitBlend.new()
 var transitions := GaitTransitions.new()
+var jump := JumpAnimation.new()  # the take-off, the air and the landing (gdstudio #1371)
 var lean := GaitLean.new()
 var momentum: MomentumBlend
+# The body state the momentum blend last started for (`extra_settle()`).
+var _settled_from: StringName = &""
+# Incremented on each full tree build so `MomentumBlend` smooths any rebuild even in the same state.
+var _rebuilds := 0
 
 
 ## The settings in use: `animation`'s, else the template's defaults.
@@ -60,13 +68,19 @@ func decorate(
 	_attach_momentum(animation)
 
 
-## After the tree is set to `root`: the parameters set once.
+## After the tree is set to `root`: the parameters set once, and the helper bones' tracks
+## switched off or on (`HelperTracks`, by `GaitSettings.helper_tracks`).
 func after_build(animation: CharacterAnimation) -> void:
+	_rebuilds += 1
 	if animation.tree != null and animation.tree.tree_root != null:
 		transitions.hold(animation.tree, animation.animation_player)
+	if settings_of(animation).helper_tracks:
+		HelperTracks.unmute(animation.animation_player)
+	else:
+		HelperTracks.mute(animation.animation_player)
 
 
-## One frame: the spaces' speed and paces, the transitions and the lean.
+## One frame: the spaces' speed and paces, the transitions, the jump and the lean.
 func drive(
 	animation: CharacterAnimation,
 	playback: AnimationNodeStateMachinePlayback,
@@ -76,24 +90,68 @@ func drive(
 	blend.drive(animation, speed, delta)
 	if playback != null:
 		transitions.step(animation, blend, playback, delta)
-	lean.drive(animation.tree, animation.character, delta)
+		jump.step(animation, blend, playback)
+	lean.drive(
+		animation.tree, animation.character, delta, transitions.kind == GaitTransitions.Kind.START
+	)
 
 
 ## The state `CharacterAnimation` should travel to when it asks for `state`.
 func route(state: StringName) -> StringName:
-	return transitions.route(state)
+	return jump.route(transitions.route(state), blend)
+
+
+## Adds the jump's states (`JumpAnimation`: the take-off, the air, the landing) to `machine`.
+func add_jump(animation: CharacterAnimation, machine: AnimationNodeStateMachine) -> void:
+	_take(animation)
+	jump.add_states(animation, machine)
 
 
 ## What the momentum blend watches: it starts from the drawn pose each time this changes.
 func pose_key(animation: CharacterAnimation) -> Vector2i:
 	var state := animation.body_state()
-	return Vector2i(hash(state), transitions.serial)
+	return Vector2i(hash(state), transitions.serial + _rebuilds * 65536)
+
+
+## Whether the momentum blend carries the drawn pose's speed into the state it starts for (false
+## for a take-off: `JumpAnimation.carries_speed()`, and for the slide's exit: a body still dropping
+## into the slide carried its fall into the rise, the head 0.10 m a tick, gdstudio #1577).
+func carries_speed(animation: CharacterAnimation) -> bool:
+	var state := animation.body_state()
+	return jump.carries_speed(state) and state != CharacterAnimation.SLIDE_EXIT
+
+
+## The momentum blend's half-life for a change into the state the body is in now, in seconds.
+func half_life(animation: CharacterAnimation) -> float:
+	var settings := settings_of(animation)
+	if animation.body_state() == CharacterAnimation.SLIDE_EXIT:
+		return settings.slide_exit_half_life
+	return settings.momentum_half_life
+
+
+## Frames more than `MomentumBlend.SETTLE_FRAMES` the momentum blend starts again after a change
+## (`JumpAnimation.extra_settle()`), and `CROUCH_SETTLE` more into the crouch and from it to the
+## ground: those poses reach the skeleton a frame or two later than the blend's own frames; a stop
+## cut by a crouch moved a toe 0.25 m in one frame (gdstudio #1565), and standing up from a crouch
+## walk into a jog a hand 0.20 m on the fourth frame (gdstudio #1576). Not into lying down: each
+## start holds the drawn pose back, and the to-prone clip's arms then caught up 0.25 m in a frame.
+## Called once a change.
+func extra_settle(animation: CharacterAnimation) -> int:
+	var state := animation.body_state()
+	var crouch := state == CharacterAnimation.CROUCH
+	crouch = (
+		crouch
+		or (_settled_from == CharacterAnimation.CROUCH and state == CharacterAnimation.GROUND)
+	)
+	_settled_from = state
+	return jump.extra_settle(state) + (CROUCH_SETTLE if crouch else 0)
 
 
 func _take(animation: CharacterAnimation) -> void:
 	var settings := settings_of(animation)
 	blend.settings = settings
 	transitions.settings = settings
+	jump.settings = settings
 	lean.settings = settings
 
 

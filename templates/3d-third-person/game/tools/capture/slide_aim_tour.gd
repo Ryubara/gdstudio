@@ -7,6 +7,7 @@
 ## aim holds long enough to see.
 ##
 ## `AIM_LAYER_OFF=1` turns the aim layer off (the clips alone: the pistol pointed at the sky).
+## `WEAPON=rifle` equips the assault rifle instead of the starting pistol.
 ## `CLOSE=1` films the hands from a camera beside them instead (the grip, the trigger finger and
 ## the support hand in each direction); `CLOSE_SIDE=left` puts it on the left of the body.
 ##
@@ -63,6 +64,13 @@ func _ready() -> void:
 	_player.slide_tuning.friction = 0.6
 	_player.slide_tuning.drag = 0.05
 	(_player.get_node("AimLayer") as AimLayer).disabled = OS.get_environment("AIM_LAYER_OFF") == "1"
+	if OS.get_environment("WEAPON") == "rifle":
+		var rifle := load("res://gameplay/weapon/rifle.tres") as WeaponDef
+		_player.loadout.give(rifle, 60)
+		for slot in _player.loadout.slots.size():
+			if _player.loadout.slots[slot] == rifle:
+				_player.loadout.select(slot)
+				break
 	if OS.get_environment("CLOSE") == "1":
 		_close = Camera3D.new()
 		_close.fov = 40.0
@@ -93,6 +101,24 @@ func _physics_process(delta: float) -> void:
 		2:
 			_turn_to(aim["yaw"], aim["pitch"])
 			actions = [&"crouch", &"aim"]
+			if _clock >= FIRE_AT and _clock < FIRE_AT + delta:
+				var muzzle := _player.weapon.muzzle
+				var layer := _player.get_node("AimLayer") as AimLayer
+				if muzzle != null and layer != null:
+					var toward := layer.aim_point(1.0) - muzzle.global_position
+					var miss := rad_to_deg((-muzzle.global_basis.z).angle_to(toward))
+					var facing_off := rad_to_deg(wrapf(_player.facing - PI, -PI, PI))
+					print(
+						(
+							"MEASURE %s weapon=%s miss=%.1f deg facing_off=%.1f deg"
+							% [
+								aim["name"],
+								_player.weapon.definition.display_name,
+								miss,
+								facing_off
+							]
+						)
+					)
 			if _clock >= FIRE_AT and _clock < FIRE_AT + 0.1:
 				actions.append(&"fire")
 	_hold(actions)

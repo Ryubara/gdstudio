@@ -9,6 +9,15 @@ The job log has a timestamp per line. A suite's time is the gap between its `Run
 (its `before()` and `after()` included). Sort the gaps; the top twenty are the work. Run the whole suite locally the
 same way only when nothing else is loading the machine: a loaded machine doubles unrelated suites.
 
+- **Approach:** In a slow case, find the costly measure (a skin posed in GDScript, a raycast sweep) and check which of
+  its readings an assertion reads; measure only those, keeping any counter that picks which updates are measured
+  running through the skipped ones, so the asserted updates stay the same. Then split cases that share no helpers into
+  their own script, so the planner deals them to different shards. **Watch out for:** a recorder shared by two phases
+  measures in both: the ground's moves were read only for speeds, yet the rifle went through the skin on every third of
+  their 525 updates, two thirds of the live cases' time. **Seen:** gdstudio #1558, 2026-11-14
+  (`test_jump_weapon_hold.gd`, 421 s locally and 841 s on CI, became 103 s and 125 s in two scripts with the same
+  assertions).
+
 ## What makes a suite run at the clock's speed {#what-makes-a-suite-run-at-the-clocks-speed}
 
 | Cause | What to do |
@@ -80,6 +89,26 @@ by 1.5x from job to job), have a self-test compare the shard count with the work
 a check that warns past 60 % and fails past 80 % of the job's time limit, so drift is red before the limit cancels a
 job with no failing test (Deadnight #1015, `tools/ci_test_shards.py` and `tools/ci_shard_time.py`;
 [CI and deploys](../../studio/ci.md#shards)).
+
+The kit does the same for 3D Third Person: the `template-tests` job of `ci.yml` runs four shards of the made game's
+suite, dealt by `.github/scripts/ci_test_shards.py` from `.github/scripts/ci_test_times.json`, and its `check` command
+ends each shard (25-minute limit) and the `template` job (40). `build-ok` stays the one required check, so a new shard
+needs no ruleset change. To refresh the times, run `ci_test_shards.py update` on the `template-tests` job logs of the
+latest green `main` runs ([the commands](../../studio/ci.md#shards)); `report --root <game>` shows each shard's expected
+seconds, its share of the limit on a slow runner, and whether another shard is due.
+
+- **Approach:** Split a job by seconds before its time reaches 60 % of its limit, and when an open pull request adds a
+  slow script, put its measured seconds in the times file ahead of time, so it lands in a shard of its own rather than
+  on top of a full one. **Watch out for:** a script with no time counts the small default; a 526 s suite dealt as 10 s
+  would have joined a shard already holding about 350 s. **Seen:** gdstudio #1492, 2026-11-13 (3D Third Person's one
+  job took 30 to 38 of its 40 minutes and #1482's run was cancelled at 40 with no failing test; #1369's
+  `test_jump_weapon_hold.gd` alone took 526 to 877 s; fix: four shards and the time check).
+- **Approach:** When a pull request adds or splits a slow script, give it a time in `ci_test_times.json` before CI
+  has measured it: its local time times the old suite's CI-to-local ratio (about 2.0 for 3D Third Person), or the
+  CI times of its cases on green `main` runs when they moved from another script; then run `report --root <game>`.
+  **Watch out for:** a script with no time counts the small default, so the planner deals it onto a full shard and
+  the first run after the merge is over budget. **Seen:** gdstudio #1558 (PR #1560), 2026-11-14 (the live script
+  255 s from 125 s locally, the clip script 210 s from CI; four shards of 531 s).
 
 ## Night suites: where the seconds go, and what may be cut {#night-suites-where-the-seconds-go-and-what-may-be-cut}
 

@@ -83,9 +83,17 @@ the third needs nothing. Each sets `S-blocked` and writes `Blocked (coordinator,
 issue body (with `(conflict in: <files>)` after the reason for the second). `gds issue list` prints the reason class
 beside each block: `[dependency]`, `[conflict]`, `[maintainer]`, or `[none named]` for a block written by hand that
 its issue body does not back, so a chain of blocks on one running issue shows at a glance. A blocked issue leaves
-the line, so it stops holding a slot of the window; when what it waits on closes, `gds issue list` shows it under
-"Unblocked: label to remove" and `gds issue unblock <ref>` puts it back. The coordinator's `Stop` is refused while an
-issue in "May start now" has no agent and no reason ([Hooks: idle issues](hooks.md#idle)).
+the line, so it stops holding a slot of the window; when everything it waits on has closed (an issue closed, or a pull
+request merged or closed), the next `gds issue list` lifts the block itself, as `gds issue unblock <ref>` does (label
+and line gone, `S-ready-to-start` back), lists it under "Blocks lifted by this run" and counts it in "May start now" on
+that run. Only a lift `gh` refuses stays under "Unblocked: label to remove", with the error, for `gds issue unblock`. A
+block on the maintainer or on another repository's issue is never lifted this way. The coordinator's `Stop` is refused
+while an issue in "May start now" has no agent and no reason ([Hooks: idle issues](hooks.md#idle)).
+
+- **Approach:** Let the tool that sees a block has outlived its cause lift it on the same run. **Watch out for:**
+  `gds issue list` once only listed such blocks under "Unblocked: label to remove", so blocks on a merged pull request
+  and on the issue it closed kept both issues out of the window until someone ran `gds issue unblock`. **Seen:**
+  gdstudio #1490 and #1379 on PR #1486 and #1347, 2026-11-14 (fix: #1541).
 
 - **Approach:** Start every issue in each window that nothing blocks, check each running agent's newest file time on
   every monitor expiry (an hour unchanged is a stall), and report what each agent is on; a rule that says always gets a
@@ -105,6 +113,12 @@ issue in "May start now" has no agent and no reason ([Hooks: idle issues](hooks.
   requests sat open: #1299's body swap sent some 15 hand and clip pull requests back to a re-solve, two stacks hung on
   one hard fit each, three pull requests had no owner and superseded ones stayed open. **Seen:** gdstudio, 2026-11-12
   (fix: the freeze, its cap in the conventions, and an idle check that honours it).
+- **Approach:** After each agent's report and each landing, run `gds issue list --window 40` and start every issue
+  under "May start now" (`gds issue start`, `gds brief`, one agent each), give an agent to any in-progress issue whose
+  agent is gone, and block only on a `Depends on:` line or named conflicting files. **Watch out for:** a coordinator
+  busy landing a queue and relaying reports let agents finish one by one without starting new ones, until one agent
+  was left while five issues were ready. **Seen:** gdstudio coordinator, 2026-11-13 (a maintainer correction; the
+  five issues and #1347 then started at once).
 
 - **Approach:** Before building the core of a system, run `gh pr list` and search the open and in-progress issues for
   its words; if another branch builds it, build only the part that sits on top, against its interface, or wait for it to
@@ -127,11 +141,12 @@ issue in "May start now" has no agent and no reason ([Hooks: idle issues](hooks.
 uv run --project <workspace>/repos/gdstudio/python gds issue start Ryubara/deadnight#523 --agent godot-engineer-4
 ```
 
-If `#523` is not among the first five ready issues, nothing changes and the command prints why and lists the issues
-that may start instead. Otherwise it makes the branch and worktree ([below](#worktree)), sets `S-in-progress`, removes
-`S-ready-to-start` and `S-needs-triage`, assigns the issue to the GitHub user running it and records the start in
-`<workspace>/cache/issues-started.json` (issue, agent, time, branch, worktree). It posts no comment: the labels say
-that work is under way ([Hooks](hooks.md#comments)). It ends with the lines to paste into the agent's prompt:
+If `#523` is not among the first five ready issues, nothing changes and the command prints why and lists the issues that
+may start instead. Otherwise it makes the branch and worktree ([Branches and worktrees](worktrees.md#worktree)), sets
+`S-in-progress`, removes `S-ready-to-start` and `S-needs-triage`, assigns the issue to the GitHub user running it and
+records the start in `<workspace>/cache/issues-started.json` (issue, agent, time, branch, worktree). It posts no
+comment: the labels say that work is under way ([Hooks](hooks.md#comments)). It ends with the lines to paste into the
+agent's prompt:
 
 ```text
 Worktree: C:/Repositories/GDStudio/worktrees/deadnight/net-add-the-lobby-list
@@ -191,117 +206,19 @@ someone's memory or in a plan's wording does not count, because no tool can read
 
 ## The branch and worktree {#worktree}
 
-An agent never makes its own branch. A mistake in a hand-made branch or merge is found after the push, where fixing it
-takes a force push (the maintainer's) or a new pull request
-([Writing checks](writing-checks.md#same-input)).
-So `gds issue start` sets the work up first, once the window has allowed the start and before anything on GitHub
-changes:
-
-1. fetches `origin/main` of `<workspace>/repos/<repo>` and creates the branch from it in
-   `<workspace>/worktrees/<repo>/<branch>`, with absolute paths and without tracking `main` (`git worktree add
-   --no-track`). The branch is named from the issue title (`tools: Add a thing` is `tools-add-a-thing`; `--branch`
-   chooses another). A branch or folder that exists is refused;
-2. checks that the git hooks of the repository (`pre-commit`, `commit-msg`, `pre-push`, written by `pre-commit
-   install`) are installed, installs the ones that are missing, checks again, and runs the `pre-push` hook once
-   (`git hook run pre-push`) so a hook that dies on this machine is found now. A repository with no
-   `.pre-commit-config.yaml` has none to check. On Windows, Git LFS's own `pre-push` (`#!/bin/sh`) is moved aside by
-   `pre-commit install` and then fails every push with `Executable /bin/sh not found`; the start rewrites its
-   shebang to `#!/usr/bin/env sh`;
-3. installs the pinned Godot addons (GdUnit4, the MCP addon) into the worktree's Godot project (`game/` in a game,
-   `godot/` in the kit), untracked as `gds workspace init` installs them
-   ([Integrations](workspace.md#integrations)); a reused worktree gets the ones it lacks. An addon not fetched yet is
-   named in the output (`gds workspace init` fetches it) and the start goes on;
-4. records the worktree in the ledger and prints `Worktree: <absolute path>` for the prompt.
-
-If the worktree cannot be made, or a hook stays missing, the issue is left as it was and the worktree and branch it
-made are removed; if GitHub fails after the worktree exists, it is removed too. `--no-worktree` skips the step for an
-issue that needs no code. For a `PR:` task the agent adds a worktree of the pull request's branch itself, with an
-absolute path (`git -C <workspace>/repos/<repo> worktree add <workspace>/worktrees/<repo>/<branch> <branch>`): a
-relative path with `git -C` resolves inside the repository.
-
-- **Approach:** Set up everything an agent needs before it starts (branch and worktree from fresh `origin/main`,
-  verified pre-commit, commit-msg and pre-push hooks, a merge helper) and keep one function behind every copy of a rule,
-  so a mistake is caught locally and never needs a force push. **Watch out for:** agents made their own branches and
-  merges; the local commit-msg check dropped the `#` lines that git keeps with `--no-edit`, so a merge's `# Conflicts:`
-  paragraph passed locally and failed CI on the stored commit (Deadnight #503 became #531). **Seen:** gdstudio #107,
-  2026-11-02 (fix: `gds issue start`, a pre-push hook that runs CI's message functions on the stored commits, and `gds
-  merge-main` ([Writing checks](writing-checks.md#same-input))).
+Moved to [Branches and worktrees](worktrees.md#worktree).
 
 ### A branch stacked on another {#stacked}
 
-<!-- new section: nothing said what a pull request built on an open branch carries (kit #1303) -->
-
-Work that builds on a branch not landed yet starts from that branch, and its pull request against `main` carries the
-base branch's commits as well as its own. Its `Model:` line names the model of every co-author trailer on those
-commits, and its `Read first:` line the sections the base's author read. `gds pr check-body` runs the CI `commits`
-check on the branch's commits since `origin/main` and refuses a `Model:` line that misses one ([the body
-guard](pull-requests.md#pr-body)); run it before `gh pr create`. The base's commits stay on the list after the base
-lands (a squash merge makes a new commit on `main`), so the line keeps naming their models.
-
-- **Approach:** When the base has landed as a squash, merge `main` into the stacked branch, put `main`'s whole tree
-  in the merge (`git read-tree --reset -u origin/main` while the merge is open), re-apply only the branch's own
-  change (`git diff <base tip> <branch tip> | git apply --3way`) and resolve what is left. **Watch out for:** a plain
-  merge conflicts in every file of the base that changed before it landed (37 files, most of them the base's own
-  and none of them the stacked branch's), and resolving them by hand risks keeping an old side of the base; the
-  re-applied patch conflicted in 10 files, all the branch's own, and three of those `main` had since taken whole.
-  **Seen:** gdstudio #1267 on #1040, 2026-11-12.
-- **Approach:** While the base is still open, fetch it and merge its head into the stacked branch right after
-  `main`, before resolving any docs fold or rebuilding anything solved on the base's files; where both merged the
-  same `main`, take the stacked branch's code and the base's docs with the branch's own lines added. **Watch out
-  for:** the base's agent works at the same time: it had merged the same `main`, rebuilt its clips on the new hold
-  and folded its page into another section while the stacked branch was resolving `main` alone, so the fold made
-  there (a section of its own) was redone into the base's section, and the clip that joins the base's would have
-  been solved on the base's old files. **Seen:** gdstudio #1265 on #1191, 2026-11-12.
+Moved to [Branches and worktrees](worktrees.md#stacked).
 
 ### The worktree is removed when the work is finished {#sweep}
 
-Nobody removes a worktree by hand: `gds worktree sweep` does it once the pull request merged or the issue closed (and
-for detached reviewer and probe worktrees after hours without a touch), keeping loose artwork, notes and probes in
-`scratch/<repo>/<branch>/kept/` ([the rules](workspace.md#sweep)). It never removes a worktree a process uses, one with
-commits on no remote branch, or one touched in the last half hour. Work that must outlive the worktree is committed or
-written to `scratch/`.
+Moved to [Branches and worktrees](worktrees.md#sweep).
 
 ### A takeover reuses the worktree {#takeover}
 
-When an agent stalls and another takes the issue (`gds issue release <ref>`, then `gds issue start <ref> --agent
-<new>`),
-the work is in the old agent's worktree: commits and uncommitted edits. `start` first looks for a worktree the issue
-already has and hands that one over instead of making an empty one. An issue's worktree is a folder directly under
-`<workspace>/worktrees/<repo>/` that is the checkout of a branch named for it, in this order of knowing:
-
-- `--branch <name>`, when given (then only that branch counts);
-- otherwise the branch the ledger recorded for the issue (a start that was not released), the branch that the title
-  gives (`ui: Fix quick join` is `ui-fix-quick-join`) and that name with the issue number (`ui-fix-quick-join-526`).
-  A branch the ledger records for a different issue is not taken, even when the two titles make the same name.
-
-`release` removes the issue from the ledger, so after a release the branch name from the title is what finds the
-worktree. Then:
-
-- **One match:** it is reused as it is (nothing is fetched, merged, reset or cleaned). The git hooks are checked
-  and installed like for a new worktree (step 2 above), and the output says how much work is in it (`N commit(s) ahead
-  of origin/main, M changed file(s) not committed`), prints `Worktree: <path>` and records it in the ledger. If the rest
-  of the start fails, a reused worktree is never removed (it holds work).
-- **More than one match** (for example both `x` and `x-526`): the start is refused and names each branch and folder.
-  Remove the ones that are not wanted with `git worktree remove`, or pass `--branch <name>` for the one to continue.
-- **None:** a new branch and worktree, as above. A branch with no checkout under `worktrees/<repo>/` is not a
-  worktree to reuse; it is refused or renamed as before.
-- **`--fresh`:** skips the search and makes a new branch and worktree even when the issue has one (the old one is left
-  alone; the new branch gets the issue number, `<slug>-<N>`). Use it to restart the issue from `origin/main`.
-
-The agent that continues merges `origin/main` into the reused branch with `gds merge-main` (it may be behind).
-
-An issue with an open pull request has no such takeover: `start` refuses it, and `release` leaves it in progress,
-because
-the pull request still closes it. Skip both. Give the new agent `PR: <owner/repo>#N` and the `Worktree:` line of the old
-one, whose folder is the pull request's branch.
-
-- **Approach:** Once an agent has handed over (at its retire line, its notes written), send new work only to its
-  successor, and stop the old agent itself (TaskStop on its agent id), not only its background tasks, before the
-  successor starts. **Watch out for:** a retiring agent at its context limit was sent a new task (record videos),
-  then a fresh agent was started on the same work after only the old one's background CI wait was stopped; ending
-  that task woke the old agent, which read the queued message and began writing the same files as the new one
-  (`mannequin_parade.gd`) until the new agent noticed and stood down. **Seen:** gdstudio #1149 (PR #1172),
-  2026-11-11 (a coordinator mistake).
+Moved to [Branches and worktrees](worktrees.md#takeover).
 
 ## Starting an agent {#starting-an-agent}
 
@@ -325,11 +242,14 @@ uv run --project <workspace>/repos/gdstudio/python gds brief <owner/repo>#N [--w
 
 It prints `Read: <page>.md#<anchor>` lines (the page under the kit's `docs/`), at most six, best first:
 
-1. every section the issue names as `page.md#anchor`;
+1. every section the issue names as `page.md#anchor`; a section a split left as a pointer gives the section it moved
+   to, here and in the steps below ([page size](rules.md#size), gdstudio #1471);
 2. for each path the issue names (and a pull request's changed files): a docs page gives its section closest to the
-   issue's words, any other path the closest section that mentions it (`.claude/hooks/guards/` finds the hooks
-   pages), when that section's words score at least a third of the best section's (a pull request's changed files
-   need no such closeness);
+   issue's words, any other path the two closest sections that mention it (`.claude/hooks/guards/` finds the hooks
+   pages), when their words score at least a third of the best section's (a pull request's changed files need no
+   such closeness). Two, because a file's lesson often sits beside its code and on the page of its cause: with one,
+   a new entry on `third-person/ai.md#proof` naming `test_ai_section.gd` took the place of
+   `ui-input-tests.md#leaks` (gdstudio #1474);
 3. the rest by the issue's words: its title, its area labels with their descriptions (`A-agents`, "Agents and their
    instructions"), then its body, which counts least.
 
@@ -389,6 +309,22 @@ they exist.
   exists from `gds issue start`, unless `gh pr list --search <N>` shows a pull request. **Watch out for:** a prompt
   said to find #1037's branch with `gh pr list`, but #1037 had no pull request yet, so the agent searched for one that
   did not exist. **Seen:** gdstudio #1221, 2026-11-11 (coordinator's mistake).
+- **Approach:** Name in a brief every open pull request the work builds on as its base (`builds on #N: stack on its
+  branch`, [stacked](worktrees.md#stacked)), with the classes or fields it takes from it, never as work going on nearby;
+  check the issue's words against `gh pr list` before writing the brief, and hand out no protocol number without the
+  rule ([netcode](../gamedev/netcode.md#parallel-branches)). **Watch out for:** #1453's brief named #1454 (the puppet's
+  goal, `CharacterGoal`) as parallel work, so its agent found the dependency alone, and the protocol numbers the
+  coordinator had assigned collided (14 twice). **Seen:** gdstudio PR #1503, 2026-11-14 (coordinator's mistake; #1503
+  took 17).
+
+- **Approach:** After an edit that adds words or links to a doc line, run `pytest python/tests/test_moved_sections.py`
+  before the push: it pins the sections `gds brief` proposes for sample issues. **Watch out for:** a link added to a
+  row of `own-animation.md#waves` lifted that section into issue #1435's six and pushed `parts-cost.md#parts-cost`
+  out, red on every `test` job. **Seen:** gdstudio #1371, 2026-11-14.
+- **Approach:** Pull the kit checkout (`git -C <workspace>/repos/gdstudio pull --ff-only`) before a prompt's `Read:`
+  lines name a section that a landing has just added. **Watch out for:** the Agent hook checks each `Read:` anchor
+  against the kit checkout's docs, not `origin/main`, so prompts naming `turn-root-motion.md#turn-look` minutes
+  after #1566 added it were refused. **Seen:** gdstudio #1568 and #1569, 2026-11-15 (coordinator's prompts).
 
 ## The report {#the-report}
 
@@ -427,13 +363,13 @@ closes an issue names the same sections on its `Read first:` line.
 gds issue list [owner/repo]
 ```
 
-prints the window (what may start now, and how many issues wait behind it), the issues in progress with their owner
-(the agent from the ledger, else the assignee) and the pull request that carries each, the blocked issues with the
-reason each gives (one blocked with no `Blocked (...)` line says so), the **unblocked** ones (blocked, but every issue
-they waited on has closed: lift them with `gds issue unblock`), and the issues waiting for information. An issue in
+prints the window (what may start now, and how many issues wait behind it), the issues in progress with their owner (the
+agent from the ledger, else the assignee) and the pull request that carries each, the blocked issues with the reason
+each gives (one blocked with no `Blocked (...)` line says so), the blocks it **lifted** on this run (every issue or pull
+request they waited on has closed: see [parallel work](#parallel)), and the issues waiting for information. An issue in
 progress with **no owner** (no ledger entry, no assignee, no pull request) is called out: someone set the label by hand
-or the agent was moved off it; give it an owner or release it. Any open
-pull request carrying `S-in-progress` is listed too, so the label can be taken off.
+or the agent was moved off it; give it an owner or release it. Any open pull request carrying `S-in-progress` is listed
+too, so the label can be taken off.
 
 ## Stopping and finishing {#stopping-and-finishing}
 
@@ -458,6 +394,10 @@ pull request carrying `S-in-progress` is listed too, so the label can be taken o
   stopgap sent Quick join to the Play together screen until the rooms flow replaced it; that issue closed and the route
   stayed, so Quick join was a second Play together. **Seen:** Deadnight #526, 2026-11-02 (fix: quick join joins the
   first game found).
+- **Approach:** When a check fails in CI but passed on your branch, merge main first (`gds merge-main`) and run the
+  failing suite on the merge: CI tests the merge with main, not your head. **Watch out for:** a suite run in the
+  shard's own order on the branch alone read 28 where CI read 36, because a clip change on main moved the blend's
+  restarts. **Seen:** gdstudio #1530, 2026-11-14 (after #1536 landed).
 - **Approach:** Before opening a pull request, run the whole suite folder of every file it changes, not only the test it
   aims at. **Watch out for:** a balance fix ran only the gate test; four simulator tests around the code it changed
   failed in CI, and `main` stayed red past the deadline. **Seen:** Deadnight, 2026-11-01 (fix: CI on the fix caught it).
@@ -490,6 +430,11 @@ pull request carrying `S-in-progress` is listed too, so the label can be taken o
   agent's last word, "waiting on its checks", in several updates while #808's Windows job had failed and its agent had
   stopped, until the maintainer found the failure. **Seen:** gdstudio #797, 2026-11-08 (fix: the coordinator found the
   cause, a leaked `GDS_QUIET`, fixed it in #808 and landed it).
+- **Approach:** Park an issue in progress that waits on a maintainer's answer with `gds issue block <ref> --on
+  maintainer --why "<the question>"`, which releases it, sets `S-blocked` and writes the reason in its body in one step;
+  never change its labels with `gh issue edit`. **Watch out for:** a label taken off by hand leaves the start in the
+  ledger and no reason in the body, so `gds issue list` cannot class the block; on #1490 `S-in-progress` came off by
+  hand before the block ran. **Seen:** gdstudio #1490, 2026-11-14 (coordinator).
 
 ## Landing pull requests {#landing}
 

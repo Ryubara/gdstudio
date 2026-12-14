@@ -133,7 +133,8 @@ with the first line of its message). The folder is removed when the run ends, pa
 else is: it refuses a folder that is not one of its own. The exit code is GdUnit4's (100 failed tests, 105 a script that
 does not parse; 1 for a layout or parse failure, a run that ran no suite, or a `leaked at exit` line, which CI refuses).
 Options: `--suite tests/core/test_x.gd` (repeat it; one `-a` per suite in the order given, default all of
-`res://tests`), `--keep` (keep the game and print its path), `--fixed-fps N` (default 60, the clock CI runs the suites
+`res://tests`), `--keep` (keep the game and print its path: the repository folder, whose `game/` is the Godot
+project that `--path` names), `--fixed-fps N` (default 60, the clock CI runs the suites
 at: Godot runs a frame per tick with no waiting, [test-speed.md](test-speed.md#time-driven-values)) and `--real-clock`
 (no flag, for a check on the wall clock), `--godot-args='...'` and `--gdunit-args='...'` for any other argument (joined
 with `=`, since a bare `--flag` looks like an option to the command), `--timeout`. `gds template game <name>` makes the
@@ -148,6 +149,28 @@ every exit, kept with `--keep`, two calls at once).
   its captures are made. **Watch out for:** every agent's kept games and logs sit side by side in the user's temp
   folder as `gds-tt-*`; a cleanup by that glob deleted other agents' kept games, some mid-run, before it was
   stopped. **Seen:** gdstudio #1156, 2026-11-12.
+- **Approach:** After a `gds template test` was killed through its shell (a timeout, a stopped background task),
+  find what it left by its own names: its folder on the run's `workspace` line, and its Godot processes by their
+  command lines (`Get-CimInstance Win32_Process -Filter "Name like 'godot%'"`, the ones naming that folder); stop
+  those and `gds template clean` that folder alone. **Watch out for:** killing the shell leaves the Godot it started
+  running and its `gds-tt-*` folder in the temporary folder, beside other agents' runs of the same prefix.
+  **Seen:** gdstudio PR #1442, 2026-11-14.
+- **Approach:** To try a change in a kept game, copy the template's changed scripts and scenes over and make the game
+  again (`gds template game`) when `project.godot` changed. **Watch out for:** the made game's `project.godot` is the
+  template's with the autoloads and addon settings `gds template game` adds; copying the template's over it dropped
+  `UIRouter` and the other autoloads, and every suite that loads `main.tscn` failed on parse errors with nothing of
+  the change in them. **Seen:** gdstudio #1400, 2026-11-13; gdstudio #1587, 2026-11-17 (a sync by
+  `git ls-files -m` copies only files still changed, so a file put back in the worktree stayed changed in the game and
+  doubled a fix; list the files against the base commit, `git diff --name-only <base sha>`, as the entry below does).
+- **Approach:** To compare main and the branch in one kept game, write main's files from the base commit named by its
+  hash (`git show <base sha>:<path>`), and list the files to swap with `git diff --name-only <base sha>`. **Watch out
+  for:** a swap script that took "main" from `HEAD` ran the branch's own files as main once the branch had a commit, so
+  two of the branch's failures (a crouch stand-up hand swing, a vault log error) looked as if main had them too.
+  **Seen:** gdstudio #1577, 2026-11-17.
+- **Approach:** Run a scene of a kept game headless with `--path <the printed path>/game` and a `timeout`, and read
+  the first lines before waiting. **Watch out for:** `--path` at the printed folder itself (it has no `project.godot`)
+  printed only Godot's banner and never returned; three such runs sat for ten minutes until stopped by their PIDs.
+  **Seen:** gdstudio #1543, 2026-11-14 (the AI soak's sample runs).
 - **Approach:** Prove a new game or template change with a parse of every script (`gds check scripts`) and an editor
   open, and when a script fails, find the registration or file it needs, never an export exclusion. **Watch out
   for:** a new 3D Blank game opened with five parse errors from the `gds_ui` demo (`Identifier "UIRouter" not
@@ -157,17 +180,25 @@ every exit, kept with `--keep`, two calls at once).
   plugin and the autoload, and the parse check fails 5 of 329 scripts on the old template); gdstudio #909, 2026-11-11
   (a probe's Variant `:=` broke the player rig; no suite loaded the probe).
 - **Approach:** To run a template's own tests, run `gds template test <t>` from your worktree (see above); it makes the
-  game from the working tree each time. **Watch out for:** `templates/<t>/game` has no GdUnit addon, so its tests
-  cannot run there, and a game made by hand earlier keeps the template as it was (the old `.tres` and scene of a
-  dropped approach stayed in it and broke every test until the game was made again); the template comes from the
-  checkout whose `python` folder `--project` names, not the folder you stand in, so `--project` names the worktree's
-  (the `game` line prints which checkout it used); `gds new game --local --workspace <folder>` builds the same way.
-  **Seen:** gdstudio #830, 2026-11-08 (the command: gdstudio #917); gdstudio #857, 2026-11-09 (`gds new game`);
-  gdstudio #940, 2026-11-10 (the main checkout's `python` tested the main checkout's template); #1274.
+  game from the working tree each time. **Watch out for:** `templates/<t>/game` has no GdUnit addon, so its tests cannot
+  run there, and a game made by hand earlier keeps the template as it was (the old `.tres` and scene of a dropped
+  approach stayed in it and broke every test until the game was made again); `gds new game --local --workspace <folder>`
+  builds the same way. **Seen:** gdstudio #830, 2026-11-08 (the command: gdstudio #917); gdstudio #857, 2026-11-09 (`gds
+  new game`).
+- **Approach:** Name your worktree's `python` folder in `--project` (`uv run --project <worktree>/python gds template
+  test <t>`) and read the `game` line for the checkout it used; a suite that runs 0 cases, or "Given directory or file
+  does not exists" for a suite the branch adds, means the wrong checkout, never a pass. **Watch out for:** the template
+  comes from the checkout whose `python` folder `--project` names, not the folder you stand in, so the kit's main
+  `python` run from inside a worktree tested `main`'s template, and its green runs were `main`'s copies of the suites.
+  **Seen:** gdstudio #940, 2026-11-10 (the main checkout's `python` tested its own template); #1274; PR #1427,
+  2026-11-14 (the coordinator, standing in the pull request's worktree).
 - **Approach:** Run a desktop probe or a bench of a template in a kept game (`gds template game`, or the game
   `bench-web` keeps without `--run`), never with `--path templates/<t>/game`. **Watch out for:** an import there
   failed to parse the menus and settings (37 errors: their classes come with the game) and rewrote three levels'
-  lightmap `.import` files in the worktree. **Seen:** gdstudio #1433, 2026-11-13 (put back with `git checkout`).
+  lightmap `.import` files in the worktree (the ASTC copy dropped); committed, they fail CI's step that the build left
+  nothing for git, so read `git diff --stat origin/main -- '*.import'` before a push. **Seen:** gdstudio #1433,
+  2026-11-13 (put back with `git checkout`); #1400 (PR #1437), 2026-11-13 (two lightmaps' `.exr.import` committed);
+  gdstudio #1436, 2026-11-13 (the same 37 errors and one lightmap `.import`).
 - **Approach:** Give a new script or shader its `.uid` before `gds template test` with `gds template uids
   <template>` (the template's name, or a folder holding `project.godot`): it writes each missing file in Godot's form
   and leaves every valid one alone. A new asset's `.import` still comes from the kept game (`gds template game
@@ -203,7 +234,8 @@ every exit, kept with `--keep`, two calls at once).
   **Watch out for:** `gds template test` passes without them, since it imports in its own copy, but CI imports inside
   the template and its step that nothing the build made is left for git fails on each missing `.import` (six minimap
   icons); an `.import` written by hand from a sibling's keeps its path hash and has no `uid`, so the import rewrites
-  it. **Seen:** gdstudio #884, 2026-11-10; gdstudio #887, 2026-11-10 (nine weapon sounds copied from
+  it ([import checks](../../tools/blender/export.md#import-checks)). **Seen:** gdstudio #884, 2026-11-10; gdstudio #887,
+  2026-11-10 (nine weapon sounds copied from
 another game with no `.import`: the full local run was green and CI's step failed); #1293 (PR #1323), 2026-11-12
   (two clip files' `.glb.import` copied from `prone.glb.import` and renamed); #1342 (PR #1389), 2026-11-12 (the
   bandage's two sounds written by `tools/audio/sfx.py encode`, which makes no `.import`).
@@ -232,16 +264,29 @@ another game with no `.import`: the full local run was green and CI's step faile
   its cost suites, or run those suites again alone on a quiet machine before believing a failure. **Watch out for:**
   the cost tests time real work against budgets, so a capture or an export running beside them made a fast step read
   slow and failed a suite the change never touched. **Seen:** gdstudio #1111 (PR #1191), 2026-11-11.
-- **Approach:** To read a number a suite prints (a measured cost, a count), run `gds template test` with `--keep` and
-  read the kept folder's `gdunit.log`, then remove it with `gds template clean <path>`. **Watch out for:** a
-  passing run removes its folder, log included, so the numbers a passing suite printed were gone once it ended.
-  **Seen:** gdstudio #1198 (PR #1223), 2026-11-11.
+- **Approach:** To read a number a suite prints (a measured cost, a count, a `print` line), run `gds template test` with
+  `--keep` and read the kept folder's `gdunit.log`, then remove it with `gds template clean <path>`, or have a probe
+  write its own file; after a failing run, read the log named on the run's line starting `log` (a `gds-tt-*.log` in the
+  temporary folder). **Watch out for:** the run shows each suite's counts and failure lines, never a test's `print`
+  output, and a passing run removes its folder, log included, so the newest `gds-tt-*.log` belongs to an earlier failing
+  run. **Seen:** gdstudio #1198 (PR #1223), 2026-11-11; #1273, #1356, #1362 and #1344, 11-12; #1410 (PR #1425), 11-13;
+  PR #1422, 11-14 (a probe's lines, from a passing run).
 - **Approach:** Give a new script of a synced addon (`godot/addons/<name>/` in the kit) its `.uid` in the addon's
   source, then sync: `uv run --project python python -c "from pathlib import Path; from gds_tools import uids;
   print(uids.write(uids.uid_file(Path('<script>.gd'))))"`. **Watch out for:** `gds template uids` skips every
   `addons/` folder on purpose (an addon's files are its own), so it wrote nothing for a new `gds_game` script, still
   reported every script as having its uid, and nothing on the page said how to make one. **Seen:** gdstudio #1183
   (PR #1214), 2026-11-11; #1037 (PR #1239), 11-11 (the report).
+- **Approach:** To run one case through `gds template test`, give its suite with `--suite tests/x.gd` and skip each
+  other case in one `--gdunit-args='-i res://tests/x.gd:test_other -i ...'` (split like a shell line), then read that
+  one case ran. **Watch out for:** `--suite tests/x.gd:test_name` names no file, so no test runs; `-i` skips the case it
+  names and never selects it ([the command line](running-gdunit.md#command-line)). **Seen:** gdstudio PR #1369 refresh,
+  2026-11-14.
+- **Approach:** Point `gds capture frames --project` and Godot's `--path` at the kept game's `game/` folder (`<printed
+  path>/game`), not at the folder `--keep` or `gds template game` prints. **Watch out for:** the printed path is the
+  game's repository and its Godot project is the `game/` inside, so a capture given the repository found no project,
+  and a headless soak given it printed nothing and waited, using no processor, until its timeout killed it (four
+  runs of 300 s lost). **Seen:** gdstudio PR #1530, 2026-11-14; #1591, 2026-11-17.
 
 ## With `--local` {#with-local}
 
@@ -250,6 +295,13 @@ create the repository and push `main`; Pages' source to GitHub Actions and the t
 `gh workflow run hold-sweep.yml`; `[repos.<name>]` in the kit's `workspace.toml`. The kit's CI makes its template
 check this way (`gds new game template-check --template 3d-blank --local`), then exports the web build and boots it in
 headless Chromium ([the boot check](web-probes.md#boot-check)).
+
+- **Approach:** Make a throwaway game for a probe with `gds template test`, or give its folder its own
+  `.gdstudio-workspace` marker before `gds new game --local --workspace <folder>`, and check the `made` line's path.
+  **Watch out for:** `--workspace` finds the nearest workspace at or above the folder it names, so a folder inside the
+  workspace (its `scratch/`) resolves to the workspace itself and the game is made in its `repos/`. **Seen:** gdstudio
+  #1481, 2026-11-13 (a game for dumping the pistol's hold landed in `repos/` and was removed at once; the probe then
+  used a marked scratch folder).
 
 ## A double-click for people {#double-click}
 
@@ -284,15 +336,15 @@ What each template plays, and on which bus (the buses and the volume node are in
 | `3d-third-person` | the wind loop, at -20 dB (replace it by changing the `stream` of the one `Wind` player; level and bus stay) | the same `Wind` player | `Ambient` |
 | `3d-third-person` | footsteps (four soft sneaker steps, `assets/audio/footsteps/`) | `Footsteps` (`Step` at -20 dB, `CrouchStep` at -29, `LandStep` at -15), a step each time a foot of the animated skeleton lands | `SFX` |
 | `3d-third-person` | the coin (four files, `assets/audio/coin/`) | the `Sound` node of every `Pickup` at -16 dB, one file a pickup | `SFX` |
-| `3d-third-person` | a pistol shot (five files, `assets/audio/pistol/`, Deadnight's House Pistol, MIT) | the `ShotSound` of `Weapon`: an `AudioStreamRandomizer` (pitch spread 4%, +-1 dB) at -22 dB, three voices | `SFX` |
+| `3d-third-person` | a pistol shot (five files of 0.47 s, `assets/audio/pistol/`, ElevenLabs on the paid plan, kit #1414) | the `ShotSound` of `Weapon`: an `AudioStreamRandomizer` (pitch spread 4%, +-1 dB) at -24 dB, three voices | `SFX` |
 | `3d-third-person` | the weapon pickup (two files, `assets/audio/weapon_pickup/`, ElevenLabs on the paid plan: commercial use, no attribution) | the `Sound` node of every `WeaponPickup` at -20 dB, one file a pickup (pitch spread 3%) | `SFX` |
-| `3d-third-person` | the rifle (a shot in five files, the empty click, three reload steps and the draw, `assets/audio/rifle/`, Deadnight's M4A1, MIT) | the `Weapon`'s players from `rifle.tres`: the shot an `AudioStreamRandomizer` at -27 dB | `SFX` |
+| `3d-third-person` | the rifle (a shot in four files of 0.29 s, ElevenLabs on the paid plan, kit #1414; the empty click, three reload steps and the draw, Deadnight's M4A1, MIT; `assets/audio/rifle/`) | the `Weapon`'s players from `rifle.tres`: the shot an `AudioStreamRandomizer` at -24.5 dB | `SFX` |
 | `3d-third-person` | the pistol's empty click, reload steps and draw (`assets/audio/pistol/`) and the fists' swing (`assets/audio/fists/`) | `EmptySound` (-12 dB), `ReloadSound` (-16) and `DrawSound` (-10) of `Weapon`, and its `ShotSound` with the fists' `shot_volume_db` (-27) | `SFX` |
 | `3d-third-person` | the bandage's use (two files, `assets/audio/bandage/`, ElevenLabs on the paid plan) | the `Sound` of the player's `ItemUse` at -14 dB, from `gameplay/inventory/bandage_use.tres` (an `AudioStreamRandomizer`, pitch spread 4%, +-1 dB) | `SFX` |
 | `3d-third-person` | bullet impacts (nine files, `assets/audio/impacts/`: default, wood and metal, three each) | the `sound` of each `ImpactSurface`'s `EffectDef`, played at -10 to -14 dB from the `EffectEmitter`'s pool | `SFX` |
 | `3d-third-person` | the menus' sounds (fourteen files, `assets/audio/ui/`: hint, press, confirm, move, toggle, swish) | the twelve players of the `MenuSounds` autoload (`ui/menus/menu_sound_service.tscn`), from the cues of every `gds_ui` control, the router and the inventory's slots ([Menu sounds](audio.md#menu-sounds)) | `UI` |
 
-Every template sound but the pistol shots is generated with ElevenLabs Sound Effects on a paid plan by the kit's
+Every template sound but the rifle's mechanics is generated with ElevenLabs Sound Effects on a paid plan by the kit's
 `tools/audio/sfx.py` ([Sound effects](../../gamedev/audio/sound-effects.md), kit #1083).
 
 - **Approach:** Prove a workflow written for games with a real run in a real game repository: make a throwaway game with
@@ -333,11 +385,12 @@ Every template sound but the pistol shots is generated with ElevenLabs Sound Eff
 - **Approach:** Capture and import in a made game, never in the template's own `game/` folder, and read the capture's
   error count before its frames. **Watch out for:** the template's folder lacks the synced addons, so `AudioSettings`
   and the other shared classes do not parse there: a capture run in it wrote 255 frames of a scene whose script never
-  loaded (571 error lines), and an import there rewrote the lightmaps' `.import` files. **Seen:** gdstudio #1295,
+  loaded, and an import there rewrote the lightmaps' `.import` files. **Seen:** gdstudio #1295,
   2026-11-11 (fix: `gds template test --keep`, the tour copied into the kept game, `gds template clean` after);
   gdstudio #1320, 2026-11-11 (a probe script run with `--path` at the kept folder the command prints, which is the
   game's repository: the Godot project is its `game/` folder, the script found no resource, did not quit and held
-  the shell for its ten minutes; run every such probe under `timeout 120`); #1274 and #1319, 2026-11-12.
+  the shell for its ten minutes; run every such probe under `timeout 120`); #1274 and #1319, 2026-11-12; #1508,
+  11-14.
 
 ## What every template is built and reviewed against {#template-checklist}
 
@@ -348,90 +401,4 @@ The checklist every template is built and reviewed against (inspector-tunable pa
 
 ## Adding a template {#adding-a-template}
 
-A template is a folder `templates/<name>/` with:
-
-- `template.toml`: `title`, `description`, `default_description` (the README line when `--description` is not given)
-  and, for a template built on another, `extends = "<base>"`.
-- `game/`: files for the game's `game/` folder.
-- `docs/`: pages for the game's `docs/` folder (`design/index.md` is the template's own page).
-
-`extends` makes the base's files go in first and the template's on top, so `3d-third-person` holds a controller and
-what changes in `main.tscn`, not a copy of the level. The folders `game` and `repo` of `templates/` are not templates:
-`templates/game/` is what `gds sync` writes into every game, `templates/repo/` the repository files of a new one.
-Something every existing game must receive belongs in `templates/game/` (synced), something only a new game needs in
-`templates/repo/` or a template (copied once).
-
-An extending template replaces a file of the base whole, with one exception: `game/project.godot` is merged. The
-template's file holds only what it adds (3D Third Person: the menu scene as the main scene, the `Settings` autoload,
-the landscape setting, the input map, the navigation cell height and Jolt), and `gds new game` reads the chain base
-first and merges by section and key (`python/src/gds_tools/project_file.py`): a later key wins, the enabled plugins are
-joined, and the file is written with the sections by name, as Godot does. A setting added to the base therefore reaches
-every extending template without a copy to edit. Values are kept as the text they have, so the input map is never
-re-written. Every other file, `main.tscn`, `assets/README.md` and `tests/test_main_scene.gd` among them, is still
-replaced whole.
-
-- **Approach:** A setting every game needs goes in 3D Blank's `project.godot` only; an extending template's file holds
-  just its additions and is merged by `gds new game`. **Watch out for:** a hand-kept full copy drifted whenever the base
-  gained a line (kit #846 failed CI that way), and a key an extending template sets must be one the base does not need to
-  change (the later one wins). A key added to an extending template's file is also added to the list
-  `python/tests/test_new_game.py` pins for it (`test_the_third_person_project_file_holds_only_what_it_adds`); run
-  `uv run --project python pytest python/tests/test_new_game.py` before the push. **Seen:** gdstudio #928,
-  2026-11-10; #1075, 2026-11-11 (two navigation keys; the template suites passed, the kit's `test` jobs failed);
-  #1100, 2026-11-11 (the `MenuSounds` autoload, the same way).
-- **Approach:** When a script copies the branch's template files into a game made by `gds template game` (to test
-  without making a new game), leave `project.godot` out and make the game again when the template's `project.godot`
-  changes. **Watch out for:** the made game's `project.godot` is the merge of 3D Blank's and the template's (with the
-  addons' autoloads); copying the template's file over it dropped `UIRouter` and `PhantomCameraManager`, and the next
-  run printed dozens of parse errors that looked like the change's. **Seen:** gdstudio #890, 2026-11-10; gdstudio #966,
-  2026-11-10 (a `cp -r` of the whole template folder: `UIRouter` not declared in 25 scripts, the game made again).
-- **Approach:** When a script copies the branch's changes into a kept game, list them against the branch's base
-  (`git diff --name-only <base>` plus untracked files), never only what is uncommitted, and prefer `gds template test`,
-  which builds from the working tree each run. **Watch out for:** a sync of uncommitted files only left a mutated file
-  in the game after the mutation was undone and committed, so the next run looked restored when it was not. **Seen:**
-  gdstudio #968, 2026-11-11.
-- **Approach:** A base template's test that reads the game scene finds its node with `find_child` (or by a group), never
-  by a path from `main.tscn`, because an extending template replaces `main.tscn` and moves the node. **Watch out for:**
-  3D Blank's `test_audio_settings.gd` asked the game scene for `AudioSettings` by name and failed in 3D Third Person once
-  that node moved into `world/world.tscn`; only the full `gds template test` run found it, a run of the suites that
-  name `main.tscn` did not; the same happened to 3D Blank's `test_web_probe.gd`, which asked `main.tscn` for its
-  `WebProbe` while 3D Third Person made its probe at run time (a base test that names a node a template removes is
-  replaced by a test of the same name in that template). **Seen:** gdstudio #927, 2026-11-10; gdstudio #921, 2026-11-10.
-
-A template folder does not open clean on its own: its `project.godot` registers the `gds_ui` plugin and the `UIRouter`
-autoload, but `addons/gds_ui/` is written into a game by `gds sync`, so a bare copy of `templates/<t>/game` fails to
-load `res://addons/gds_ui/router/ui_router.gd` and drops the plugin. To run one outside a made game, copy it to a
-probe folder in scratch (for an extending template, the base's `game/` first and the template's on top), then copy the
-kit's `godot/addons/gds_ui/` and `gds_game/` to the probe's `addons/`; the import and a run are then clean (checked on
-3D Blank with the pinned Godot, gdstudio #849; the probes of #838 and #847 were built this way). GdUnit4 is still missing
-there, so tests run in a made game: `gds template test <name>` ([Proof](#proof)).
-
-- **Approach:** After copying a template over a probe folder again, add the probe's editor plugin back to
-  `editor_plugins/enabled` in its `project.godot` and look for the plugin's own line in the log before reading any
-  result. **Watch out for:** the copy brings the template's `project.godot`, whose plugin list does not name the probe,
-  so the editor opened, ran nothing and quit on its timeout with no error. **Seen:** the coordinator's handoff notes,
-  2026-11-10 (an unlisted plugin never ran on the pinned 4.7.2, checked again for gdstudio #1003).
-
-CI makes a game from every template on each kit change (a matrix over the templates), with the real Godot: it checks
-the sync, the conventions, the layout, imports the project, parses every script, runs its tests and exports it for the
-web (the `template` job of the kit's `ci.yml`). `python/tests/test_new_game.py` checks the local steps without Godot,
-and `python/tests/test_new_game_github.py` each GitHub step with a fake `gh` and local bare repositories.
-
-Those two files do not copy the real `templates/` (21 MB) for each test: a test about names, flags, licences, git and
-GitHub steps gets a kit built once a session with `templates/repo/` and a few-file stand-in for 3D Blank
-(`python/tests/fixtures/new_game_templates/`; `small_kit` and `small_git_kit` in `python/tests/conftest.py`, helpers in
-`python/tests/new_game_kit.py`), and the tests about what the real templates hold read a game made once from the real
-folder (`real_game`, `real_third_person_game`).
-
-- **Approach:** A new-game test that needs a template to exist, not the real one, uses `small_kit` or `small_git_kit`;
-  only a test that reads the real template's files uses `real_game` or `real_third_person_game`, which are made once
-  for the module and only read. **Watch out for:** the old `kit` fixture copied all of `templates/` for each of 63
-  tests (and committed and pushed it in the GitHub ones): 381 s of the 470 s of the suite, and Windows pytest was the
-  longest CI job at 13 min 35 s; a test that writes into a shared game (a `title.txt` in the repository) breaks the
-  tests after it, so write beside the game. **Seen:** gdstudio #918, 2026-11-10 (the review of #896 measured it).
-- **Approach:** Make a repository once a session in a `scope="session"` fixture and copy it into each test with
-  `python/tests/git_seed.py` (`relocate` rewrites the paths git wrote into `config`); share one run of a command
-  between the tests that only read it (`default_flow`); leave out the step a test is not about (`kit_pr=False`); keep
-  the seed small; pass `--fixed-fps 60` to an eval test's Godot. CI runs four workers, a file to each (`-n auto
-  --maxprocesses=4 --dist loadfile`). **Watch out for:** a loaded machine moves wall time by 2x, so count processes
-  per file too; a copied file costs 1 ms, a git process 30 to 110 ms; `copytree` of a git seed keeps its old origin
-  path. **Seen:** gdstudio #945, 2026-11-10 (`pytest python/tests` 266 s to 157 s serial, 57 s on four workers).
+Moved to [Building and reviewing a template](template-checklist.md#adding-a-template).

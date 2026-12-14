@@ -80,7 +80,8 @@ more, one knee lower, the weight more on one leg, the hips and shoulders tilted 
 other, the hands at different heights and doing different things. Start a held pose from how a person rests in it
 (the library's crouch idle has one heel up, the knees apart at different heights, one forearm on a knee), then
 write each side's numbers on their own. A mirrored clip for the other foot is the build's job, not a reason to make
-one clip symmetric about its own middle.
+one clip symmetric about its own middle. The build measures it (`mirror_numbers`, `MIRROR_LIMIT`:
+[solved clips](animation.md#solved-clips)).
 
 - **Approach:** Give every pose and loop its own numbers per side (stance, knee height, weight, hand place and
   task), check a capture from the front and from above for anything lined up, and compare it with the library clip
@@ -114,6 +115,14 @@ one clip symmetric about its own middle.
   the left's half cycle with other sizes, and the sharp walk's halves differed by 0.6 degrees, under the 1 to 4
   of the table above; with the right side 0.015 to 0.03 of a cycle late they differ by 1.0 to 2.5. **Seen:**
   gdstudio #1155 (PR #1275), 2026-11-11.
+
+- **Approach:** Float a jump's arms: the take-off's over the whole rise, each part of the arm a frame behind its
+  parent, the air's poses within about 10 degrees of each other, a landing's arms following the weight down late;
+  hold every arm joint under the gaits' bound (`checks.check_arms`). **Watch out for:** in a short one-shot clip
+  the overlap springs' lags add up the arm past its end, and joining the next clip crushed the rest of the swing
+  into three frames; air poses 84 degrees apart, swept by the game's 0.15 s blend; quadratic eases; an idle arm's
+  thigh search (`clear`) jolting as the thigh moves. The take-off's upper arm ran 1177 degrees a second, the jog's
+  382. **Seen:** gdstudio #1369, 2026-11-12, the maintainer's review (`clips/jump.py`).
 
 ## The set we will own {#set}
 
@@ -211,16 +220,21 @@ In the build, on every frame and on every shipped body's skinned mesh, before th
 | Limbs inside limbs | at most 5 mm on every body (`limb_overlap.py`) |
 | Gait | legs half a cycle apart within a frame; each arm with the other side's leg (correlation over 0.7); shoulders against hips; cadence, planted share and bob inside [the feel](#feel)'s ranges or the variant's declared ones |
 | Overlap | the forearm, hand, chest and head each trail their parent by the variant's declared frames, within half a frame; no part moves more than 0.5 degrees on the frame a contact lands without its parent moving |
-| Weight | in the air the centre of mass is on a free fall's arc within 15 mm; on the ground its lean is the acceleration's within 5 degrees; standing, it is over the feet; with a foot down it drops at no more than 1.05 of gravity |
+| Weight | in the air the centre of mass is on a free fall's arc within 15 mm; on the ground its lean is the acceleration's within 5 degrees, or within the limit a clip declares (`lean_limit` forward, `side_lean_limit` into a bend) with the reason in its variant's notes: no start, stop, reversal or pivot leans the whole `atan(a / g)` while its feet push, so each declares its own (the jog reversal 18 and 18, [turn clips](turn-clips.md#description)); standing, it is over the feet; with a foot down it drops at no more than 1.05 of gravity |
 | Joins | a transition's first and last pose are the poses it joins within 1 mm and half a degree, at the phase `clips.json` names, and its speed there is the joined clip's |
 | Travel | a transition's root travel is the distance and the turn `clips.json` declares; a planted foot stays within 5 mm in the world while the root travels |
 | Limits | no joint past a person's range ([the ragdoll's limits](../../engines/godot/ragdoll.md#limits)); no elbow or knee bending backward; no change of a joint's speed over a per-joint limit in one frame |
+| Arms | in a clip that declares `arm_bounds` (the jump's), each arm joint no faster than the same joint of the shipped jog at its fastest, and none changing its acceleration more sharply than the sharpest arm joint of the walk, the jog and the sprint (`check_arms`) |
 | Cost | [the budget](#budget): bones moved, keys kept, imported bytes |
 | The frozen list | the build exports exactly the clips its issue names; a rebuild writes the same bytes |
 
 In Godot (`tests/gameplay/test_own_clips.gd`, on every body): every track finds its bone, loops loop, joins meet
 bone by bone, a planted foot stays put while the model moves along the clip's travel curve, and the tree plays the
 clip where the library's played. Then the capture from the game's camera.
+
+In the kit's CI the `clips` job builds `locomotion.glb` again with `--check --no-overlap` (numpy pinned to the
+version it was built with) and fails on any byte that differs, so a script change that moves a committed clip is
+caught before it lands (gdstudio #1472); the limb measure needs Blender and is checked by the report's SHA-256.
 
 Passing every check is where review starts, not where it ends: the crawl passed every check with its forearms
 wrong ([solved clips](animation.md#solved-clips)). Before keying a move, its motion is researched and written down
@@ -234,25 +248,29 @@ Every clip type ships in at least three variants, each a vision with its emphasi
 **A, grounded** (a person's numbers: low bob, true cadence, small overlap), **B, loose** (the hips lead, long
 overlap on arms and head, more wind and lean, a later settle), **C, sharp** (stronger key poses, shorter eases,
 fewer in-betweens; reads at a distance and on a small low-polygon body). The agent may propose others; the three
-must differ in a number the sheet shows, not only in taste.
+must differ in a number the sheet shows, not only in taste. Those three are about tempo and overlap; the variants
+of a held pose (an idle, a crouch) differ in stance instead: where the weight sits, the feet and the hands.
 
 The pull request for a clip type carries one **review sheet** per type, made by the toolkit's `review_sheet.py`
 (no hand step), attached with `gh pr create --attach`:
 
 1. **A strip image:** one column per variant and a last column for the library clip it replaces (or "none"), every
    column the same frames of the cycle; rows for the side, the front and the top, over a 0.25 m floor grid moving at
-   the game's speed, so a foot that slides is seen sliding.
+   the game's speed, so a foot that slides is seen sliding. A clip whose root turns cannot be shown on a floor
+   moving along one line: its shots carry the root (`[x, z, yaw]`), the body is put in the world on a still floor
+   and the camera follows its place, so the turn reads as the body makes it
+   ([turn clips](turn-clips.md#toolkit-rows); `review_sheet.py` does it for any clip with a turn curve).
 2. **A clip (mp4):** the variants side by side in Godot from the game's camera, on the template's map: the loop for
    five seconds, then the moves that use it (start, turn, stop) driven by the same recorded input for each
    (`tools/capture/own_clips_review.tscn`; `OWN_ONLY=<clip>` films one variant, short enough for a GIF). Film it
-   in an imported game (`gds template test 3d-third-person --suite <one> --keep`, then `gds capture frames
+   in an imported game (`gds template game 3d-third-person`, then `gds capture frames
    --project game` there), never the worktree's own `game/`; a gait starts `OWN_AHEAD=6` metres into the map,
    since the spawn pad ends 4.6 m ahead and a body that walks off it plays its fall.
 3. **The numbers:** the audit's table with one column per variant and the library's, the limits beside them.
 4. **Notes:** two lines per variant: the vision, and what was tried and could not be done, with the number that
    shows it. A fault the agent can name in its own capture is fixed before review, not listed
    (learned on the vault clips, kit #1016).
-5. **Other bodies:** the same frame of each variant on every shipped body (male, female, chibi).
+5. **Other bodies:** the same frame of each variant on every shipped body (the two `form` bodies, male and female).
 
 The pull request carries `S-hold`; the maintainer answers with a letter per clip type, or with a change. The
 variants live in `own/review/<type>.glb` under their letters (`Walk_A`) and are not imported by the game; the
@@ -269,7 +287,8 @@ other style files stay in the repository, so a game picks another vision by rebu
   build check and, picked, put the held pistol 32 mm into the thigh its hand lay on in two clips
   (`test_pistol_clearance.gd`); the walk's A and C variants, tuned on idle A's carriage, put a forearm 50 to 70 mm
   into a thigh or the pelvis on idle B's, 22 checks at once. **Seen:** gdstudio #1160 (PR #1285), 2026-11-12 (fix:
-  the hand held 0.06 m higher, the walk's default carriage fitted to the shipped idle).
+  the hand held 0.06 m higher, the walk's default carriage fitted to the shipped idle); #1254 (PR #1315), #1155 (PR
+  #1275), 11-11 (a replaced gait and a change to the weapon arm's side failed only there).
 - **Approach:** When the pick changes, measure the newly picked variant with `fluidity.py` beside the library's
   clip before `ship`, and give it every fix the review asked of the old pick, with limits of its own. **Watch out
   for:** a fix made after review is written into the picked variant's style section only; the walk's pick moved
@@ -282,6 +301,16 @@ other style files stay in the repository, so a game picks another vision by rebu
   legs, `form_male`'s thighs 4.6 mm into each other in `Walk_Right` and 3.5 in `Jog_Left`; A, shipped until the
   pick, read 2.8 and 2.6. **Seen:** gdstudio #1159 (PR #1374), 2026-11-12 (fix: B's two strafes set their feet
   0.02 m off the middle line, `width`, 2.7 and 2.9 mm; the limit stays).
+- **Approach:** For every one-shot clip, not only a blow, tile the game-camera clip and read every frame, the fades
+  in and out included, before asking for review. **Watch out for:** the pistol whip leaned the head and trunk back
+  for a few frames around each blow, between the frames the agent had sampled, and the maintainer's review found it.
+  **Seen:** gdstudio #1254 (PR #1315), 2026-11-11 ([melee](../../engines/godot/third-person/melee.md#melee)).
+- **Approach:** When filming a direction clip (strafe or backpedal) from the game's camera before the tree plays it,
+  move the review actor along the clip's `locomotion.json` heading and speed in a temporary capture script (or extend
+  `own_clips_review.gd` to travel along a heading), rather than filming it standing still. **Watch out for:**
+  `own_clips_review.tscn`'s `OWN_PLAYER` mode turns the tree off and plays the clip in place only, so a moving
+  direction clip plays on a treadmill without showing foot travel over the ground. **Seen:** gdstudio #1159 (PR
+  #1374), 2026-11-12.
 
 ## How a chosen clip replaces the library's {#replacing}
 
@@ -307,8 +336,8 @@ other style files stay in the repository, so a game picks another vision by rebu
    `test_export_clips.gd` walks the tree, the clip settings and the definitions, and CI's
    `tools/export_check/export_clips_check.gd` reads the exported pack. A clip reached only by a name built at run
    time goes in the project setting `gds_game/clip_export/keep`, or the export leaves it out.
-5. **Docs.** The clip's row on `engines/godot/third-person/clips.md` and the template's inspector list change in
-   the same pull request.
+5. **Docs.** The clip's row on `engines/godot/third-person/clips.md` and the template's inspector list (the Animation
+   part, `engines/godot/third-person/body-parts.md#animation-part`) change in the same pull request.
 
 - **Approach:** List every clip a build adds to the shipped file in `CharacterClips.ALL` (and its count in
   `test_character_clips.gd`), new clips that replace nothing as well, and run that suite with the clip's own before
@@ -353,9 +382,18 @@ What carries a clip over to a body with other proportions, and what one clip fil
 | --- | --- | --- |
 | Tracks a gait clip keys | 22 body bones and the pelvis's position; fingers only where they move | fingers at rest come from one hand-pose clip under the gait; a clip names its bones and the export strips the rest |
 | Keys | under 40 % of the frames on a moving bone at half a degree | curves solved at 30 a second, reduced by the build, checked against the full curve on the skinned mesh (1 mm at the hands and feet) |
-| Imported size | 7 KB a second of clip (the maintainer's figure of 2026-11-13; it was 6), compressed import; the first wave under 250 KB | measured by importing in Godot in the build's test, per file, never per clip: a short fast loop alone is over both this and the key budget (the sprint keeps 51 % of its keys, declared as `keys_kept`; with the gaits, on the prototype rig with its `ik_` targets keyed, `locomotion.glb` is 5.6 KB a second; 6.6 with the starts and stops of kit #1156, inside the 7 the test holds) (`Idle`: 3.9 KB a second, with the importer's optimizer off: [the libraries](../../engines/godot/third-person/clips.md#animation-libraries)) |
+| Imported size | 7 KB a second of clip (the maintainer's figure of 2026-11-13; it was 6), compressed import; the first wave under 250 KB | measured by importing in Godot in the build's test, per file, never per clip: a short fast loop alone is over both this and the key budget (the sprint keeps 51 % of its keys, declared as `keys_kept`; with the gaits, on the prototype rig with its `ik_` targets keyed, `locomotion.glb` is 5.6 KB a second; 6.6 with the starts and stops of kit #1156, 7.0 (7,126 bytes) with the jump of kit #1161 and the strafes and lean of kit #1159, 6.8 (6,819 bytes) with the stops' sixteen entries between the strikes and no `ik_` targets in any start or stop (gdstudio #1525), 6.7 (6,670 bytes, 751,755 for 112.7 s) with the turns and braking reversals of kit #1442, which leave the targets out too, inside the 7 (7,168 bytes) the test holds) (`Idle`: 3.9 KB a second, with the importer's optimizer off: [the libraries](../../engines/godot/third-person/clips.md#animation-libraries)) |
 | Clips blended at once | four on a character near the camera (two gaits, a transition or an action, one additive); one on a far one | the tree's layers are counted in the Godot issue's bench, in the browser |
 | Download | the web build's pack no larger after the first wave than before it | the libraries' unplayed clips leave the export ([replacing](#replacing)): 1.16 MB off 3D Third Person's pack (9.18 to 8.02 MB, kit #1366) |
+
+- **Approach:** After merging main into a branch that adds clips to `locomotion.glb`, rebuild the file from the merged
+  inputs (`ship locomotion`), compare every clip with its side's by its animation accessors, and run
+  `test_own_clips.gd`: the budget is read on the merged file. Over it, leave out the tracks nothing plays
+  (`Clip.bones` without the `ik_` targets) and show every other track's keys are the same bytes. **Watch out for:**
+  two pull requests each inside the 7 KB a second can be over it together; the import's `compression/page_size` is
+  no way back (64 to 256 KiB: 7,246 bytes a second, 0.4 % off the 32's; 16 failed 13 of the suite's 17 cases).
+  **Seen:** gdstudio #1442 merging #1369's jump, 2026-11-14 (7,124 and 7,126 bytes a second
+  alone, 7,274 merged); with the turns' targets left out after #1536, 6,670, every clip's other tracks unchanged.
 
 ## Waves and child issues {#waves}
 
@@ -369,11 +407,11 @@ every clip pull request carries `S-hold` for the maintainer's choice of variant)
 | #1154 the clip toolkit and the review sheet (done) | `Idle`, three variants, A shipped as `gds/Idle`; the shared build, the checks and their self-test, `review_sheet.py`, the first swap ([the toolkit](animation.md#toolkit)) |
 | #1155 the loops (done) | `Walk`, `Jog`, `Sprint`, three variants, `Walk` B and `Jog` and `Sprint` A shipped; one description, `clips/gait.py` ([adding a gait](animation.md#toolkit)) |
 | #1156 starts and stops (done) | `Idle_To_Walk`, `Idle_To_Jog`, `Idle_To_Sprint`; `Walk_Stop`, `Jog_Stop`, `Sprint_Stop`; each `_L` and `_R`, three variants, A shipped; one description, `clips/moves.py` ([start and stop clips](start-stop-clips.md#description)) |
-| #1157 the reversal, pivots, turns on the spot | `Sprint_Turn_180`, `Jog_Turn_180`, `Jog_Turn_90_L/R`, `Turn_In_Place_90_L/R`, `Turn_In_Place_180_L/R` |
+| #1157 the reversal, pivots, turns on the spot (done) | `Sprint_Turn_180`, `Jog_Turn_180` (named for the foot that plants), `Jog_Turn_90_L/R`, `Turn_In_Place_90_L/R`, `Turn_In_Place_180_L/R`, three variants, A shipped; one description, `clips/turns.py` ([turn clips](turn-clips.md#description)) |
 | #1158 the tree (Godot) (done) | speed matching, transitions by code from `clips.json`, the momentum blend, the lean layer, the browser cost ([gaits fitted to the body](../../engines/godot/animation-tree.md#gait-fitting)) |
 | #1159 directions and lean (done; the strafes and backpedals B, the leans A) | `Walk_Back`, `Walk_Left`, `Walk_Right`, `Jog_Back`, `Jog_Left`, `Jog_Right`, in step with `Walk` and `Jog` at their own speeds (1.3, 1.2 and 3.0 m/s); `Lean_Left`, `Lean_Right`, `Lean_Fwd`, `Lean_Back` as poses with their reference `Lean_Ref`; one description each, `clips/directed.py` and `clips/lean.py` ([the toolkit's rows](clip-toolkit.md#toolkit)) |
 | #1160 crouch (done) | `Crouch_Idle`, `Crouch_Walk`, `Stand_To_Crouch` (B, chosen), `Crouch_To_Stand` (A, chosen), solved on `form_female`; the prone transitions rebuilt on the new crouch |
-| #1161 jumps | `Jump_Start` (standing, running), `Jump_Rise`, `Jump_Apex`, `Jump_Fall`, `Land_Soft`, `Land_Hard`, `Land_To_Jog` |
+| #1161 jumps (built, A shipped for review) | `Jump_Start`, `Jump_Start_Run_L` and `_R` (the jog's two foot strikes), `Jump_Rise`, `Jump_Apex`, `Jump_Fall`, `Land_Soft`, `Land_Hard`, `Land_To_Jog`, three variants each; `clips/jump.py` ([the jump clips](clip-toolkit.md#jump-rows)); the tree that picks the six is #1371 (done) |
 
 Later waves, filed when the first has landed and its toolkit has settled: the slide and the curved runs; combat
 and weapons (per weapon class, with the hold solver); traversal (the second mantle, the push, the crawl's other
@@ -385,3 +423,9 @@ heights); idles and emotes.
   template's gaits looked acceptable in every capture since it shipped, while the walk's feet covered 56 % of the
   ground and the jog's swept 48 % faster than it; nobody had divided a clip's planted speed by the speed its blend
   point sits at. **Seen:** gdstudio #1150, 2026-11-11 (`audit_clips.py`; the fix is #1158).
+- **Approach:** When a planned issue names a game word with more than one meaning (a lean: the body tilting into its
+  acceleration, or the upper body leaning out past cover to see and shoot), write which one it is in the issue and
+  plan the other one too if the template has neither. **Watch out for:** the locomotion research made #1159's
+  `Lean_*` poses momentum leans for #1158's tree; the lean the maintainer meant was the player's peek around a wall
+  edge (a tactical shooter's lean keys), which no issue planned. **Seen:** gdstudio #1159 / #1374, 2026-11-12, from
+  the maintainer's review (the peek lean filed as its own issue, #1400).

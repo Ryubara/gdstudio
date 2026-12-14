@@ -5,9 +5,12 @@ extends CharacterController
 ## the only part of the character that reads `Input` or a camera; the body moves by the command
 ## alone, so the same body is driven by a server, a recording or an AI with another controller.
 ##
-## It reads these actions (all devices): `move_left`, `move_right`, `move_forward`, `move_back`,
+## It reads these actions (all devices): `move_left`, `move_right`, `move_forward`, `move_back`
+## (of two opposing move keys held at once, the one pressed last: `MoveKeys`),
 ## `jump`, `sprint`, `walk`, `interact`, `crouch`, `prone`, `aim`, `fire`, the weapon presses
-## `reload`, `next_weapon`, `previous_weapon` and `toggle_unarmed`, the melee button `melee`, and
+## `reload`, `next_weapon`, `previous_weapon` and `toggle_unarmed`, the melee button `melee`, the
+## peek lean `lean_left` and `lean_right` (and on a pad `lean_left_pad` and `lean_right_pad`, the
+## d-pad's left and right, while aim is held: `PeekInput`), and
 ## `ragdoll` (made at run time,
 ## holding the player's `ragdoll_key`). A weapon chosen on a screen (`request_weapon`) is sent as
 ## those same weapon presses, one a tick, so a screen adds nothing to the command. The number keys
@@ -35,9 +38,6 @@ const NO_REQUEST := -2
 ## The most ticks a weapon request presses for before it gives up (a slot that cannot be reached).
 const REQUEST_TICKS := 32
 
-# How many `PlayerInput` nodes hold each key on the `ragdoll` action.
-static var _key_holders: Dictionary[Key, int] = {}
-
 @export_group("Nodes")
 ## The character this node makes commands for: its `input_enabled`, `ragdoll_key`, crouch mode
 ## and weapon are read here. Empty reads the parent.
@@ -62,6 +62,9 @@ var _bound_key: Key = KEY_NONE
 var _wanted_slot := NO_REQUEST
 var _request_ticks := 0
 var _quick_keys := QuickKeys.new()
+var _peek := PeekInput.new()
+# The move stick, the key pressed last winning between two opposing ones (gdstudio #1563).
+var _move_keys := MoveKeys.new()
 
 
 func _ready() -> void:
@@ -109,31 +112,16 @@ func bind_ragdoll_key() -> void:
 	_bound_key = player.ragdoll_key if player != null else KEY_NONE
 	if _bound_key == KEY_NONE:
 		return
-	var holders: int = _key_holders.get(_bound_key, 0)
-	if holders == 0:
-		InputMap.action_add_event(RAGDOLL_ACTION, _key_event(_bound_key))
-	_key_holders[_bound_key] = holders + 1
+	RagdollKeyHolders.hold(RAGDOLL_ACTION, _bound_key)
 
 
-# Lets go of the key this node holds on the action; the last holder takes it off.
+# Lets go of the key this node holds on the action; the last holder takes it off
+# (`RagdollKeyHolders`, shared by every `PlayerInput`; no static variable here).
 func _release_key() -> void:
 	if _bound_key == KEY_NONE:
 		return
-	var holders: int = _key_holders.get(_bound_key, 0) - 1
-	if holders <= 0:
-		_key_holders.erase(_bound_key)
-		if InputMap.has_action(RAGDOLL_ACTION):
-			# The action drops the event equal to this one.
-			InputMap.action_erase_event(RAGDOLL_ACTION, _key_event(_bound_key))
-	else:
-		_key_holders[_bound_key] = holders
+	RagdollKeyHolders.release(RAGDOLL_ACTION, _bound_key)
 	_bound_key = KEY_NONE
-
-
-func _key_event(key: Key) -> InputEventKey:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	return event
 
 
 func sample() -> PlayerCommand:
@@ -141,14 +129,18 @@ func sample() -> PlayerCommand:
 	command.clear()
 	var enabled := player == null or player.input_enabled
 	var camera := get_viewport().get_camera_3d()
-	var stick := Vector2.ZERO
-	if enabled:
-		stick = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	# Read every tick, so the order the move keys went down in is known when the input comes back.
+	var stick := _move_keys.read()
+	if not enabled:
+		stick = Vector2.ZERO
 	_write_view(command, camera, stick)
 	_step_crouch(enabled)
 	command.crouch = _crouch_latch
 	_step_prone(enabled)
 	command.prone = _prone_latch
+	_peek.step(player, enabled, self)
+	command.lean_left = _peek.side < 0
+	command.lean_right = _peek.side > 0
 	# As before the command: a jump held when the input is turned off still rises its full height.
 	command.jump = Input.is_action_pressed(&"jump")
 	if not enabled:
@@ -168,6 +160,10 @@ func sample() -> PlayerCommand:
 	# The action exists: `_ready` made it.
 	command.ragdoll_pressed = Input.is_action_just_pressed(RAGDOLL_ACTION)
 	var presses := _weapon_presses()
+	if _peek.pad_leaning:
+		# The d-pad leans while aim is held: its left and right switch no weapon then.
+		presses[1] = presses[1] and not Input.is_action_pressed(&"lean_right_pad")
+		presses[2] = presses[2] and not Input.is_action_pressed(&"lean_left_pad")
 	command.reload_pressed = presses[0]
 	command.next_weapon_pressed = presses[1]
 	command.previous_weapon_pressed = presses[2]
@@ -341,3 +337,4 @@ func _step_crouch_hold(tuning: ProneTuning) -> void:
 func _on_died() -> void:
 	_crouch_latch = false
 	_prone_latch = false
+	_peek.side = 0

@@ -6,7 +6,7 @@ Nothing here is copied from a library clip or from another game: a clip is a des
 
 | File | What it is |
 | --- | --- |
-| `bodies_overlap.json` | The shipped file's deepest limb crossing per clip and body, with the file's SHA-256; the build writes it and the Godot suite reads it, so a file that was rebuilt and not measured fails. |
+| `bodies_overlap.json` | The shipped file's deepest limb crossing per clip and body, with the file's SHA-256, the hash of the measure's code and each body file's (`../measure_hash.py`); the build writes it and the Godot suite reads it, so a file that was rebuilt and not measured fails, and so does a report made by another `../limb_overlap.py` or on another body. |
 | `locomotion.glb`, `locomotion.json` | The shipped clips and what the game needs to know of each (`clips.json` of the plan): loop, length, speed, travel and turn curves, contact times per foot, the foot it starts and ends on, events. Godot imports the glb as an `AnimationLibrary`; the player's `AnimationPlayer` holds it as `gds`, so the clip is `gds/Idle`. |
 | `picks.json` | Which variant each shipped clip is built from (`"Idle": "A"`). |
 | `clips/<type>.py` | A clip type's description, with every number a style may set and what it means. |
@@ -26,16 +26,19 @@ uv run --with numpy --with pillow python -B review_sheet.py <type> --blender <th
 ```
 
 A rebuild writes the same bytes (`--check` compares with the files on disk and writes nothing). The clip from the
-game's camera is `tools/capture/own_clips_review.tscn` (the starts and stops: `own_moves_review.tscn`); the Godot
-tests are `tests/gameplay/test_own_clips.gd` and `test_own_moves.gd`.
+game's camera is `tools/capture/own_clips_review.tscn` (the starts and stops: `own_moves_review.tscn`; the jump's:
+`own_jump_review.tscn`); the Godot tests are `tests/gameplay/test_own_clips.gd`, `test_own_moves.gd`,
+`test_own_turns.gd` and `test_own_jump_clips.gd`.
 
 The clip types are `idle`, `walk`, `jog`, `sprint`, `crouch_idle`, `crouch_walk`, `stand_to_crouch`,
 `crouch_to_stand`, the directions `walk_back`, `walk_left`, `walk_right`, `jog_back`, `jog_left`, `jog_right`, the
-leans `lean_left`, `lean_right`, `lean_fwd`, `lean_back` (below, "The directions and the lean"), and the families
-`idle_to_walk`, `idle_to_jog`, `idle_to_sprint`, `walk_stop`, `jog_stop` and `sprint_stop` (two clips each). After
-`ship locomotion` changes `Crouch_Idle`, rebuild the prone clips too (`../prone/`): their two transitions join its
-first pose. `fluidity.py` reads the shipped gaits against the library clips they replaced (below, "How fluid the
-gaits are").
+leans `lean_left`, `lean_right`, `lean_fwd`, `lean_back` (below, "The directions and the lean"), the families
+`idle_to_walk`, `idle_to_jog`, `idle_to_sprint`, `walk_stop`, `jog_stop` and `sprint_stop`, the turns
+`jog_turn_90`, `jog_turn_180`, `sprint_turn_180`, `turn_in_place_90` and `turn_in_place_180` (two clips each), and
+the jump's `jump_start`, `jump_start_run_l`, `jump_start_run_r`, `jump_rise`, `jump_apex`, `jump_fall`, `land_soft`,
+`land_hard` and `land_to_jog` (below, "The jump"). After `ship locomotion` changes `Crouch_Idle`, rebuild the prone
+clips too (`../prone/`): their two transitions join its first pose. `fluidity.py` reads the shipped gaits against
+the library clips they replaced (below, "How fluid the gaits are").
 
 ## The bodies
 
@@ -61,7 +64,15 @@ floor.
   clip has 52 bones' rotations, the pelvis's place and the targets' places and turns. The Quaternius skeleton has
   no such bones and the tracks move nothing there. With the eight clips before the starts and stops the shipped
   file was 356 KB and imported to 130 KB for 24.8 s of clips (5.3 KB a second; the budget was 6, 7 since
-  2026-11-13); with the twelve starts and stops it is 1.1 MB and imports to 289 KB for 43.7 s (6.6, below).
+  2026-11-13); with the twelve starts and stops and the nine jump clips it was 1.4 MB and imported to 352 KB for
+  50.8 s (6.8 KB a second); with the strafes and lean poses of kit #1159 too it is 1.5 MB and imports to 397 KB for
+  55.7 s (7,126 bytes a second, 42 bytes a second inside the 7 the test holds, below), with Godot's compression pages
+  at 32 KiB: at 8 a long dense clip lost its pelvis's keys (`test_own_jump_clips.gd` compares the import with the
+  file).
+- **The targets are set from the finished pose** (`build.retarget`, kit #1161) and checked on every frame
+  (`checks.check_targets`, 4 mm). Before, the overlap pass left a hand's target up to 53 mm off in a walk, and a
+  loop's first and last targets were a stride off (the shipped jog's `ik_foot_l` 2.46 m ahead); every clip was
+  rebuilt, and only the targets' keys moved.
 
 **Picking another variant:** set the letter in `picks.json`, run `ship locomotion`, run the test. The other styles
 stay here, so a game picks another vision by rebuilding, or writes a `style_d.json` of its own.
@@ -511,6 +522,89 @@ floor at the game's speed has to swing faster than one that slides (the walk's j
 the library's, by the square of the pace). Keys at 60 a second would halve each step; that doubles the file's key
 bytes, over the 7 KB a second the import is held to, and is a budget decision, not a clip one.
 
+## The jump: take-offs, the air and landings
+
+Nine clip types, one description (`clips/jump.py`, kit #1161). `Jump_Start`, `Jump_Fall` and `Land_Soft` replace
+`ual1/Jump_Start`, `ual1/Jump` and the fixed `Jump_Land`, which stay as their stand-ins. The other six are new
+(the library has no take-off from a run, no rise or apex of their own, one landing depth and no landing into a run;
+the kit's `docs/tools/blender/own-animation.md#audit-clips`); `JumpAnimation` picks them by the body's numbers
+(gdstudio #1371, the kit's `docs/engines/godot/third-person/clips.md#jump-clips`).
+
+### How bodies jump and land (the research)
+
+Read on 2026-11-12, before the landings were keyed; "opened" and "summary" as in the gaits' table.
+
+| What | Finding | Source | What the clips do with it |
+| --- | --- | --- | --- |
+| A drop landing's knee | From 30 cm: the knee 23 degrees bent at contact, 88 to 94 at its deepest, 208 ms from contact to the deepest knee, 2.9 body weights at the peak. | [Norcross et al., 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3867085) (opened) | `Land_Soft`: the knees from the fall's 41 and 55 to 84 and 87 at the deepest, frame 3 (100 ms: the game's own jump lands at 7.3 m/s, faster than a 30 cm drop's 2.4, and gives control back at 0.3 s). |
+| Soft against stiff | From 40 cm: the knee 15 degrees at contact landing soft and 9.6 stiff, 55 and 37 degrees of travel, 1.63 and 2.60 body weights. | [Myers et al., 2011](https://pmc.ncbi.nlm.nih.gov/articles/PMC4167636) (opened) | The soft landing travels further than either (the fall is faster); the hard one goes deeper still and holds. |
+| A deep landing | Soft landings flex the knee about 117 degrees, stiff ones 77, from 59 cm. | DeVita and Skelly, 1992 (summary) | `Land_Hard`: the knees to 115 and 109 (A), the weight down 0.36 m, for falls from 9 m/s. |
+| The arms in a jump | An arm swing adds about 7 cm, or 12 to 38 %, to a jump's height. | Hara et al., 2008, and others (summary) | Every take-off swings the arms up over the whole rise (the left to 48 degrees forward, the right to 26, in A), each to its own height, the forearm and the hand each a little behind the part they hang from. |
+| A take-off's joints | Not found in a source we could open. | | The legs finish their stretch by frame 2.5 with the toes pointed 50 and 44 degrees: a declared choice. |
+| In the air | A body in the air is in free fall. | physics | The capsule carries the body on the controller's own arc; the clips hold the centre of mass at one place against the root (the build reads 0.1 to 9.6 mm off the arc). |
+
+### How the jump is built
+
+- **The game gives a take-off no frame on the floor.** The capsule leaves on the tick of the press at 6.25 m/s, so
+  no take-off crouches first: at 0.2 m a frame the feet would be 0.2 to 0.4 m under the capsule. A take-off lasts
+  the rise's 12 frames (`jump.RISE_FRAMES`): the legs and the trunk stretch in the first 5 to 7 and then drift with
+  the rise's own loop, and the take-off ends on `Jump_Rise`'s first pose.
+- **The arms float (kit #1369).** The arms swing up over the whole take-off, each part of the arm on its own eased
+  window (`maths.smoother`, no step in its acceleration), the forearm and the hand 0.6 to 1 frame behind the part
+  they hang from (`arms_lag`); the poses of the air keep their arms within about 10 degrees of each other, since
+  the game blends between them in 0.15 s; a landing's arms start down a frame after the foot lands, reach their low
+  pose 5 to 9 frames after the weight does and float back up. In a clip that plays once the overlap pass springs
+  only the trunk and the head (`jump.TRUNK_PARTS`): along the arm its lags add up past the end of a short clip, and
+  joining the next clip crushed the rest of the swing into three frames. Every arm joint is held under a bound read
+  off the shipped gaits (`checks.check_arms`): no faster than the jog's same joint (`Land_To_Jog`, which ends in
+  the jog's own swing seven frames after the floor: the sprint's), no sharper change of acceleration than the
+  gaits' sharpest arm joint. The numbers before and after are in kit #1369.
+- **The air is carried.** No footfall in its plan, the root's height over the floor declared per frame
+  (`declared["carried"]`, `jump.arc()`), the centre of mass held to the root. The rise, the apex and the fall are
+  loops of 36 to 40 frames that drift 2 to 4 degrees, for a blend by vertical speed.
+- **The fall stands on the capsule's bottom.** The first foot's ball is on it (`jump.FEET`), so a landing begins
+  with that foot on the floor; the knees are what the weight's height leaves (41 and 55 degrees, more bent than a
+  person's before a landing).
+- **A landing is a curve of the weight's height.** From the fall's speed, of which the body keeps 4 m/s (`keep`),
+  to the bottom (`dip`, `bottom`), then up on a push and a coast; `jump.standing_spec` lowers the pelvis where a
+  folded trunk would ask the legs past their length. The right foot lands a frame or two after the left, ahead, and
+  is drawn back while the knees are still bent.
+- **Joins.** `Jump_Start` begins on the idle; `Jump_Start_Run_L` and `_R` on the jog's frame 0 and frame 10 at
+  4 m/s; every landing on the picked fall; `Land_To_Jog` ends on the jog's frame 10 at the jog's speed. Variants of a
+  transition join the picked poses, as the stance changes do.
+
+### The jump's variants
+
+| Type | A, grounded (shipped) | B, loose | C, sharp |
+| --- | --- | --- | --- |
+| `Jump_Start` | 12 frames, the legs' push 6, the left arm up to 48 degrees, the right to 26 | a push of 7, the arms wider, the chest arched 10 back | a push of 5, the legs straight by frame 1.8 |
+| `Jump_Start_Run_L` | 12 frames, a push of 6, the struck leg sweeps 6 cm back, the right knee driven 5 cm up | a push of 7, 7 cm of drive, the arm pumped 4 degrees | a push of 5, 4 cm, the arm pumped 3 |
+| `Jump_Start_Run_R` | 12 frames, a push of 6, the struck leg drawn up into the rise's leading knee | a push of 7, 4 cm of drive and trail | a push of 5, 2 cm |
+| `Jump_Rise` | stretched, the right thigh 24 forward, the arms 48 and 26 degrees forward | the arms 56 and 34 forward and wider out, a 1.6 times wider drift | the left arm 56 forward, the right fist at the hip |
+| `Jump_Apex` | gathered, the thighs 30 and 58 forward, the knees 70 and 96 | a wider gather, the thighs 11 and 14 out | a tight tuck, the knees 88 and 112 |
+| `Jump_Fall` | the right foot 0.14 m ahead and 55 mm up, the arms out at 36 and 48 | the right foot 0.18 m ahead, turned out 20 | the feet 0.11 m apart, the elbows bent 46 and 58 |
+| `Land_Soft` | down 0.20 m in 3 frames, control at 9, 22 frames | down 0.24 m, 25 frames, the chest folds 38 | down 0.16 m in 2 frames, 19 frames |
+| `Land_Hard` | down 0.36 m in 5 frames, held 3, control at 20 of 38 | 42 frames, held 4, down 0.32 m | 33 frames, held 2, control at 17 |
+| `Land_To_Jog` | 8 frames, the left foot down for 4, then the jog's own flight | sinks 7 cm more, keeps 3.8 m/s | no extra sink, keeps 2.4 m/s |
+
+What each tried and could not do is in the style files' notes and on the review sheets.
+
+### Numbers for the code (the jump)
+
+| Clip | Frames | `clips.json` |
+| --- | --- | --- |
+| `Jump_Start` | 12 (0.4 s, `jump_rise_time`) | `carried`, `made_for` (`jump_height` 1.25, `jump_rise_time` 0.4, `fall_gravity_scale` 1.35) |
+| `Jump_Start_Run_L`, `_R` | 12 | `speed` 4.0, `joins.first_frame` 0 and 10, `carried`, `made_for` |
+| `Jump_Rise`, `Jump_Apex`, `Jump_Fall` | 36, loops | `carried`, no contacts |
+| `Land_Soft` | 22 | `fall_speed` 4.5 to 9 m/s, `control` 9 (0.3 s, the game's `land_time`), `lowest` at 3 |
+| `Land_Hard` | 38 | `fall_speed` from 9, `control` 20, `lowest` at 5 |
+| `Land_To_Jog` | 8 | `speed` 4.0, `fall_speed` 4.5 to 9, `joins.last_frame` 10 |
+
+- **Cost (A, as shipped, since kit #1369):** up to 61 tracks each (40 to 56 bones move, plus the 5 places); keys
+  kept of every frame 39 to 58 % in the 12-frame take-offs and 81 % in `Land_To_Jog` (short and fast), 12 to 13 % in
+  the air's loops, 32 and 22 % in the landings; key bytes 10.4 to 11.4 KB for a take-off, 15.6 to 19.9 KB a loop,
+  17.4 and 23.5 KB for the landings. The import stays inside the budget (`test_own_clips.gd`).
+
 ## The directions and the lean
 
 Kit #1159. `Walk_Back`, `Walk_Left`, `Walk_Right`, `Jog_Back`, `Jog_Left`, `Jog_Right` and the poses `Lean_Left`,
@@ -818,6 +912,43 @@ row shows. Measured by the build on `form_female` (frames are `_L`, `_R`):
 - **The stops sit low** in the middle (the hips come down 5 to 11 cm in the sprint's) and the forearms are carried
   ahead of the body while the trunk comes back: the arms are mixed from the run's bent carriage to the idle's hang.
 
+### The stops between the strikes (gdstudio #1525)
+
+A stop that begins only as a foot strikes is entered up to half a cycle off its first pose: the stick is let go at
+any phase, and the body brakes from that tick by its speed alone (so a predicting client and the server agree), so
+the clip cannot wait for the strike. Let go between the sprint's strikes, the drawn pose jumped 1.1 to 1.8 rad on a
+calf, a hand or an upper arm, and 21 to 23 cm in a frame through the momentum blend. So the jog and the sprint have
+a stop every two frames of their cycle, eight more each, named by the gait's frame they begin on (`Jog_Stop_02` to
+`_18`; `Sprint_Stop_02`, `_04`, `_06`, `_08`, `_11`, `_13`, `_15`, `_17`). Each is the description of the stop on
+the strike nearest it (`moves.ENTRIES`, `ENTRY_AFTER`), begun `offset` frames after that strike or before it:
+
+- **It begins on the gait's own pose at its frame** (`joins.first_frame`), with the feet the gait has there: a foot
+  on the floor stays the gait's until it leaves, and a foot in the air starts its swing as the gait's and is let go
+  for the clip's own landing, which moves from the gait's place toward the brake step's only as far as the frames
+  left to it allow (`REDIRECT`, 8): one frame before a strike, the whole move put the foot 99 mm off the gait's
+  step on the first frame.
+- **The braking and the ground are the stop's from the let-go**: every entry covers 4.818 m (the sprint) or 1.960 m
+  (the jog), so the stop decelerations of `CharacterTuning` hold for all of them and the feet stay planted.
+- **The landings keep the strike's rhythm**: after the strike they come `offset` frames sooner and the settle is
+  that much longer; before it the strike after the let-go is a brake step that reaches further ahead than the gait's
+  place (its swing starts as the gait's), and the clip is `offset` frames longer.
+- **At most four frames after a strike.** An entry eight frames after the sprint's strike, solved from it, landed
+  every step eight frames sooner against the same braking, and a stance of 13 frames at 1.7 m/s left the body 21.5
+  degrees off the braking's lean (the limit is 16): the sprint's frames 5 to 8 are solved from the next strike
+  instead, 1 and 3 frames before it (frames 6 and 8, 15 and 17: the sprint's half cycle is 9 frames).
+- **The entries declare their own lean limit** (`entry_lean_limit`): the sprint's 17 (the strike's stop 16; two
+  frames after a strike the first brake step lands at 6.3 m/s against 6.0 and its contact carries the body further
+  past the foot, 16.5 degrees), the jog's 19 (17; two frames before a strike the strike lands too soon to reach the
+  brake step's place, 18.3 to 18.6).
+- **Every start and stop leaves the `ik_` targets out** since then, as the library clips do (nothing in the game
+  reads them, `HelperTracks` mutes them): with them a stop imports at 8.5 KB a second and the sixteen entries put
+  the file at 7,602 bytes a second, over the budget of 7 (7,168); without them in the entries only, 7,122; in all
+  28 starts and stops, 597,171 bytes for 87.6 s, 6,819 bytes a second. The turns leave them out too (below); the
+  gaits, the jump and the leans keep them.
+
+The game picks the one whose first frame is nearest the gait's phase at the let-go
+(`GaitTransitionSet.pick_entry`); the walk keeps its two (its feet turn half as fast, and it has no flight).
+
 ### Numbers for the code (the starts and stops)
 
 - `joins` in `locomotion.json`: `{"first": "Idle", "last": "Walk", "last_frame": 13}` for a start, `{"first":
@@ -836,3 +967,179 @@ row shows. Measured by the build on `form_female` (frames are `_L`, `_R`):
   KB a second, inside the plan's budget of 7, which the maintainer set on 2026-11-13). Godot bakes a key a frame
   on import, so the build's key reduction does not make the import smaller; leaving the hands' `ik_` targets out of
   the twelve clips gave 275,564 bytes (6.3 KB a second).
+
+## The turns: `Sprint_Turn_180`, `Jog_Turn_180`, `Jog_Turn_90`, `Turn_In_Place_90`, `Turn_In_Place_180`
+
+Kit #1157. All new: Quaternius's library has no turn, and the game turned the body at `turn_speed` under a looping gait,
+so a body that reversed out of a sprint spun round with its feet still running. Each type is two clips, `_L` and `_R`: every
+clip is named for the way it turns (since kit #1442 a reversal too: it plants the outside foot, as a cut
+does). All ten are one description, `clips/turns.py`, and each type is a family in
+`build_own.py` (`FAMILIES`): `review jog_turn_180` builds both clips under every letter, and one letter of `picks.json`
+picks the pair.
+
+### How a body turns (the research)
+
+Read on 2026-11-13, before the numbers were set. "Summary" means only a search's summary of the page was read, so
+the finding is a lead; "computed" is our own arithmetic from the physics named; where nothing was found it says so
+and the clip's number is a declared choice.
+
+| What | Finding | Source | What the clips do with it |
+| --- | --- | --- | --- |
+| How a 180 degree turn out of a run is done | Braking is spread over the last contacts before the turn: the penultimate contact brakes hardest and lowers the load on the plant foot; faster turners lean the trunk back as they brake, set the plant foot turned in, and have short, horizontal pushes; a programme that coached penultimate braking, a backward trunk and a neutral plant foot made turns faster. | [Dos'Santos et al., the modified and traditional 505](https://salford-repository.worktribe.com/output/1362224/biomechanical-determinants-of-the-modified-and-traditional-505-change-of-direction-speed-test); [technique training for 180 degree turns](https://salford-repository.worktribe.com/output/1340514/change-of-direction-speed-and-technique-modification-training-improves-180-turning-performance-kinetics-and-kinematics) (both summary) | A reversal begins as a foot strikes and brakes from its second frame over one (C) to three steps (the sprint's A and B), each landing ahead of where a steady step would by the braking's lean, no further than a leg reaches; the trunk comes back by a share of `atan(a / g)`; the plant foot is the last braking step and is set turned toward the new way. |
+| How long the plant foot stands, how fast the body comes in | The final contact of a 180 degree turn lasts 0.46 s (SD 0.10) and 0.52 s (SD 0.08) in two studies, entering at 4.0 m/s (SD 0.2); a 90 degree cut's final contact 0.25 s (SD 0.06), entering at 4.4 m/s (SD 0.22); average speeds through 45, 90 and 180 degree turns 4.7, 3.8 and 3.4 m/s for men; sharper turns come in slower and leave slower. | [Dos'Santos et al., 2018, the angle and velocity trade-off](https://www.springermedizin.de/the-effect-of-angle-and-velocity-on-change-of-direction-biomecha/16023850) (the review's table, read) | The plant stands 8 frames (0.27 s) in the jog's A, shorter than the studies: a planted foot while the hips turn 120 degrees wanders 8 mm on `form_male`, whose hip joints are 3 mm closer than `form_female`'s (the clip is solved on her), and the check's limit is 5. The pivot dips to 0.6 of the jog's speed (2.4 m/s) and comes back. |
+| How a person turns on the spot | In a 180 degree turn on the spot at a fast pace, young adults begin with the head (0.52 s after the cue), then the chest (0.55), the hips (0.57), the leading foot (0.69) and the trailing foot (0.89); they take 2.95 steps (SD 0.31) of 79 degrees each over 1.72 s; the head turns up to 272 degrees a second and leads the hips by up to 22 degrees. Slower turns take more steps, every part later. | [Khobkhun, Hollands and Richards, 2021, Sensors 21, 2827](https://knowledge.lancashire.ac.uk/id/eprint/37496/1/sensors-21-02827.pdf) (Table 1, read) | A turn on the spot leads with the head, then the chest, then the hips (`head_lead`, `chest_lead`: frames ahead of the hips, on top of the overlap pass's lag), the foot on the side of the turn lifts about four frames after the hips begin and the other foot follows; a 180 takes three steps in A and C and four in B, a 90 two. No foot turns on the floor. |
+| A 90 degree turn on the spot or walking | Half to three quarters of walking 90 degree turns were step turns, the foot opposite the turn redirecting the body; the turn took 1.4 to 1.7 s and three to four footfalls. | [a study of walking 90 degree turns](https://pmc.ncbi.nlm.nih.gov/articles/PMC10722562) (read) | Not used for the turn on the spot (both feet step on their own idle places); the numbers say a body takes longer than the game's 0.13 s (`turn_speed` 12 rad/s). |
+| How far a body leans in a bend | Not found as a number in a source we could open. Physics gives it: a body that stays over its feet leans by `atan(a / g)` of the acceleration toward the bend's middle, `v * dtheta / dt`; at 2.4 m/s through 90 degrees in a second that is up to 25 degrees. | computed | The trunk and the hips lean into the bend by the root's acceleration in its own frame, forward and back and to the side, through a spring (`lean_lag`); the feet land outside the bend by a share of it (`drive`), no further than `reach_side`. The build reads both against what the soles on the floor can hold (`lean_off_deg`, `side_lean_off_deg`). |
+
+Reread on 2026-11-13 for kit #1442, after the maintainer's review found the first reversals turned too soon and too
+neatly. Sports footage of shuttle runs, the 505 test and basketball and football stops shows the same order every time:
+the runner turns the hips side-on and drops them, plants the outside foot well ahead, is carried on over it while it
+brakes, and only then turns and pushes away.
+
+| What | Finding | Source | What the clips do with it |
+| --- | --- | --- | --- |
+| The 180 degree turn's body, measured | Before and after six weeks of turn coaching (modified 505, entering at 3.96 to 4.09 m/s): ground contact 0.46 to 0.53 s, pelvis turned 77 to 92 degrees at the turn, hip flexion 89 to 96 and knee 110 to 114 degrees at the penultimate contact, trunk inclined 32 to 42 degrees at the final contact; the coaching asked for lower hips and a harder penultimate brake. | [Dos'Santos et al., change-of-direction training study](https://pmc.ncbi.nlm.nih.gov/articles/PMC8225134) (read) | The hips are 0.42 of the turn (76 degrees) side-on by the plant's landing; the plant stands 16 frames (0.53 s) at a jog, 18 (0.6 s) at a sprint; the hips sink over the brake; the carried lean is 30 to 44 degrees. |
+| What makes a 505 fast | Penultimate-contact braking and triple flexion, medial trunk lean and the pelvis and foot turned in, short horizontal pushes at the final contact. | [Dos'Santos et al., determinants of the 505](https://e-space.mmu.ac.uk/626014/) (summary) | The step before the plant brakes too and lands wide toward the turn (`brake_wide`); the push off the plant lands on its own side (`push_wide`). |
+| A sprint against a jog | Faster approaches need the braking spread over more contacts before the turn (same sources; the penultimate contact is the "preparatory step"). | [the turning-phase review](https://www.mdpi.com/1660-4601/18/11/5519) (summary) | The sprint reversal brakes over three steps from frame 3, then the plant; the jog over one step and the plant. |
+
+### How the turns are built
+
+Since kit #1442 a reversal and a cut are a velocity mixed from the old way's and the new way's (`brake_from`,
+`stop_at`, `brake_shape`, half and half late in the plant's contact), a sideways `lane` for a reversal, the facing on
+its own curve (`side_on` by the plant's landing, the rest from `turn_lead` before the stop to `turn_after` after it),
+the trunk carried the old way while the plant brakes (`carry`, `carry_cut`, `carry_hold`) and the plant placed from
+the root's place at the stop (`plant_out`, `plant_aside`). The game moves the body on the clip's own root
+(`CharacterController.turn_clips`). The rest of this section is how a turn on the spot is built, and the steps and
+the body of every turn:
+
+- **The root is a speed and a heading** (the kit's `docs/tools/blender/turn-clips.md#description`), integrated into
+  a place and a yaw that `locomotion.json` carries as `travel` (frame, metres forward, metres left) and `turn`
+  (frame, degrees to the left). A reversal and a pivot follow the velocity and the facing above; a turn on the
+  spot turns from `yaw_early` frames before its first lift
+  to `yaw_late` after its last landing, on a curve skewed by `yaw_turn`.
+- **The steps.** A reversal's and a pivot's begin and end on the gait's own contacts; the steps between land where
+  a steady step would, moved by the acceleration's lean forward and to the side (`drive`), never across the middle
+  line (`own_side`), set turned a share of the root's turn over their contact (`foot_turn`, `plant_turn` for the
+  plant). A turn on the spot steps each foot to the idle's own place turned by a share of the angle (`steps`: which
+  foot, the share, frames in the air, frames standing), the steps before a foot's last one `apart` metres wider, the
+  stepping foot carried round in front of the standing one.
+- **The body** is posed in the root's frame and put on the floor: the hips over the foot that carries the weight
+  (`shift`), the lean of the root's acceleration in its own frame through a spring (`lean_lag`), the head and the
+  chest turning ahead of the hips (`head_lead`, `chest_lead`, `head_more`), the arms opening while the body turns
+  (`arm_wide`) and while the foot on their side steps (`arm_clear`).
+- **The ends are the joined clips' own poses** (the gait's at the frame its foot strikes, or the idle's first),
+  0.0 mm and 0.09 degrees in every variant.
+
+### The turns' variants
+
+Since kit #1442 the moving types' variants are the momentum model's: A grounded (the description's numbers), B loose
+(a longer plant, a later turn, trailing parts; its carried lean kept lower where the long plant folds the ankle), C
+sharp (the hips most side-on, a shorter plant, a quick turn). Each variant's two lines on its sheet say its numbers;
+the tables below for the moving types are the first reversals', kept as the record of what was rejected.
+
+- **A, grounded** (shipped until a letter is picked): a person's numbers where a source gave them: three steps for a
+  90 on the spot and four for a 180 (the study's 2.95 put a thigh into the other), the head 3 frames ahead of the
+  hips and the chest 1.5; a reversal that brakes over two steps (the sprint's three) and stands 8 frames on its
+  plant foot; a pivot that dips to 0.6 of the jog's speed.
+- **B, loose**: longer and later. The hips turn late on a skewed curve while the head runs past them, the arms open
+  wide, the early steps on the spot land 0.12 m wider; a reversal comes nearly to rest, sinks deeper and braces
+  toward the idle's carriage; the lean follows late.
+- **C, sharp**: quick, planted poses. A turn on the spot steps every 6 to 8 frames with one-frame rests; a reversal
+  brakes in one step and sets its plant foot turned 0.7 of the way; a pivot takes four landings, not five.
+
+The numbers from the review builds (`build_own.py review <type> --report`), the worst of `_L` and `_R`:
+
+| | A, grounded | B, loose | C, sharp |
+| --- | --- | --- | --- |
+| **`Turn_In_Place_90`**: frames (`_L`, `_R`) | 46, 44 | 59, 57 | 34, 32 |
+| Seconds, and metres the root ends from where it began | 1.53 s, 0.00 m from where it began | 1.97 s, 0.00 m from where it began | 1.13 s, 0.00 m from where it began |
+| Landings inside the clip | 3 | 3 | 3 |
+| The frame the game may cut from (`free`) | 37, 35 | 47, 45 | 27, 25 |
+| Lean off the acceleration's over a step, degrees | 0.0 forward, 0.0 to the side | 0.0 forward, 0.0 to the side | 0.0 forward, 0.0 to the side |
+| Fastest drop of the centre of mass with a foot down | 0.80 of gravity | 0.69 of gravity | 0.29 of gravity |
+| A planted sole wanders, `form_female` and `form_male` | 1.24 and 3.31 mm | 1.25 and 2.96 mm | 1.17 and 2.48 mm |
+| A planted sole off the floor, the same two | 0.1 and 0.2 mm | 0.1 and 0.2 mm | 0.1 and 0.2 mm |
+| Limbs inside limbs, the worst of the four bodies | 4.6 mm | 4.4 mm | 3.8 mm |
+| Largest change of a joint's speed in a frame | 23 degrees | 23 degrees | 23 degrees |
+| First and last pose against the joined clips' | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees |
+| Key bytes, the pair | 37 KB | 47 KB | 30 KB |
+| **`Turn_In_Place_180`**: frames (`_L`, `_R`) | 58, 56 | 79, 77 | 44, 42 |
+| Seconds, and metres the root ends from where it began | 1.93 s, 0.00 m from where it began | 2.63 s, 0.00 m from where it began | 1.47 s, 0.00 m from where it began |
+| Landings inside the clip | 4 | 5 | 4 |
+| The frame the game may cut from (`free`) | 48, 46 | 67, 65 | 37, 35 |
+| Lean off the acceleration's over a step, degrees | 0.0 forward, 0.0 to the side | 0.0 forward, 0.0 to the side | 0.0 forward, 0.0 to the side |
+| Fastest drop of the centre of mass with a foot down | 0.79 of gravity | 0.80 of gravity | 0.32 of gravity |
+| A planted sole wanders, `form_female` and `form_male` | 1.32 and 3.74 mm | 1.16 and 4.66 mm | 1.16 and 4.01 mm |
+| A planted sole off the floor, the same two | 0.1 and 0.2 mm | 0.1 and 0.2 mm | 0.1 and 0.2 mm |
+| Limbs inside limbs, the worst of the four bodies | 4.8 mm | 4.7 mm | 4.1 mm |
+| Largest change of a joint's speed in a frame | 23 degrees | 23 degrees | 23 degrees |
+| First and last pose against the joined clips' | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees |
+| Key bytes, the pair | 46 KB | 63 KB | 38 KB |
+| **`Jog_Turn_90`**: frames (`_L`, `_R`) | 60, 60 | 62, 62 | 50, 50 |
+| Seconds, and metres the root ends from where it began | 2.00 s, 5.59 m from where it began | 2.07 s, 5.63 m from where it began | 1.67 s, 4.56 m from where it began |
+| Landings inside the clip | 5 | 5 | 4 |
+| The frame the game may cut from (`free`) | 50, 50 | 52, 52 | 40, 40 |
+| Lean off the acceleration's over a step, degrees | 16.8 forward, 19.2 to the side | 17.5 forward, 17.9 to the side | 16.7 forward, 20.6 to the side |
+| Fastest drop of the centre of mass with a foot down | 0.84 of gravity | 0.84 of gravity | 0.84 of gravity |
+| A planted sole wanders, `form_female` and `form_male` | 2.44 and 3.44 mm | 2.44 and 3.90 mm | 2.44 and 3.63 mm |
+| A planted sole off the floor, the same two | 0.5 and 0.5 mm | 0.5 and 0.5 mm | 0.5 and 0.5 mm |
+| Limbs inside limbs, the worst of the four bodies | 4.2 mm | 4.3 mm | 3.9 mm |
+| Largest change of a joint's speed in a frame | 35 degrees | 38 degrees | 31 degrees |
+| First and last pose against the joined clips' | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees |
+| Key bytes, the pair | 96 KB | 98 KB | 80 KB |
+| **`Jog_Turn_180`**: frames (`_L`, `_R`) | 69, 69 | 72, 72 | 58, 58 |
+| Seconds, and metres the root ends from where it began | 2.30 s, 2.29 m from where it began | 2.40 s, 2.26 m from where it began | 1.93 s, 1.60 m from where it began |
+| Landings inside the clip | 6 | 6 | 5 |
+| The frame the game may cut from (`free`) | 59, 59 | 62, 62 | 48, 48 |
+| Lean off the acceleration's over a step, degrees | 16.4 forward, 8.1 to the side | 16.1 forward, 5.5 to the side | 17.4 forward, 10.2 to the side |
+| Fastest drop of the centre of mass with a foot down | 0.92 of gravity | 0.87 of gravity | 0.93 of gravity |
+| A planted sole wanders, `form_female` and `form_male` | 2.44 and 3.69 mm | 2.44 and 4.15 mm | 2.44 and 3.72 mm |
+| A planted sole off the floor, the same two | 0.3 and 0.3 mm | 0.3 and 0.3 mm | 0.5 and 0.5 mm |
+| Limbs inside limbs, the worst of the four bodies | 4.6 mm | 5.0 mm | 4.2 mm |
+| Largest change of a joint's speed in a frame | 31 degrees | 30 degrees | 31 degrees |
+| First and last pose against the joined clips' | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees |
+| Key bytes, the pair | 111 KB | 118 KB | 96 KB |
+| **`Sprint_Turn_180`**: frames (`_L`, `_R`) | 96, 96 | 108, 108 | 86, 86 |
+| Seconds, and metres the root ends from where it began | 3.20 s, 4.39 m from where it began | 3.60 s, 5.63 m from where it began | 2.87 s, 3.26 m from where it began |
+| Landings inside the clip | 9 | 10 | 8 |
+| The frame the game may cut from (`free`) | 87, 87 | 99, 99 | 77, 77 |
+| Lean off the acceleration's over a step, degrees | 22.0 forward, 9.0 to the side | 22.4 forward, 7.5 to the side | 21.7 forward, 9.8 to the side |
+| Fastest drop of the centre of mass with a foot down | 0.85 of gravity | 0.89 of gravity | 0.91 of gravity |
+| A planted sole wanders, `form_female` and `form_male` | 2.09 and 4.09 mm | 2.13 and 4.47 mm | 2.09 and 4.63 mm |
+| A planted sole off the floor, the same two | 0.3 and 0.3 mm | 0.3 and 0.3 mm | 0.4 and 0.4 mm |
+| Limbs inside limbs, the worst of the four bodies | 3.9 mm | 3.8 mm | 3.9 mm |
+| Largest change of a joint's speed in a frame | 54 degrees | 55 degrees | 50 degrees |
+| First and last pose against the joined clips' | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees | 0.0 mm, 0.09 degrees |
+| Key bytes, the pair | 160 KB | 178 KB | 150 KB |
+
+### What the turns' numbers do not say
+
+- **The lean rows are over the plan's 5 degrees in every moving turn, and each type declares its limit**
+  (`lean_limit`, `side_lean_limit`: the pivot 18 and 20, C 20 and 23; the jog reversal 18 and 18, C 25 and 20; the
+  sprint reversal 24 and 20, C 30 and 20). A body that reverses from 4 m/s inside a second would lean near 25
+  degrees; the feet landing outside the bend take a share of the lean into it.
+- **The controller turns far faster than a person** (12 rad/s: a 180 in 0.26 s; the study's turn on the spot takes
+  1.72 s). The tree plays a turn by the angle the body has turned, at most `transition_pace` (2) times the clip's
+  own pace, and once the body has turned it plays on to its end at its own pace, so in play most of a turn's
+  slow head-first start is gone. A controller that follows the clips' root curves is #1415's.
+- **Planted feet on other bodies** wander more than in a straight clip: a foot planted while the hips turn over it
+  carries the difference between the bodies' hip joints round with it (up to 4.7 mm on `form_male` against 2.4 on
+  `form_female`, whom the clips are solved on). The build and `test_own_clips.gd` hold a turning clip to 5 mm on
+  every body.
+- **The thighs come within the 5 mm limit on `form_male`** in several clips (4.6 to 5.0 mm): his thighs already meet
+  by 1.9 mm standing.
+
+### Numbers for the code (the turns)
+
+- `joins` in `locomotion.json`: `{"first": "Jog", "first_frame": 0, "last": "Jog", "last_frame": 10}` for a
+  reversal or a pivot (it begins and ends as a foot strikes), `{"first": "Idle", "last": "Idle"}` for a turn on the
+  spot. `turn` is the root's yaw curve (frame, degrees to the left; `_R` turns the other way), monotonic, ending on
+  the clip's angle; `travel` is the root's place, at the gait's speed at both ends of a moving turn and still at
+  both ends of a turn on the spot.
+- `contacts`, `flat` and `events` as for a start or a stop (a `footstep` per landing, one `free`).
+- **Cost:** each turn keys the gaits' tracks but the four `ik_` targets (52 bones' rotations and the pelvis's
+  place), as the starts and stops do: nothing in the game reads the targets and `HelperTracks` mutes them. With
+  them, the braking reversals of kit #1442 beside #1369's jump put the library at 7,274 bytes a second, over the
+  7 KB (7,168) the test holds, though each side alone was inside it; without them, beside the stops' sixteen
+  entries of gdstudio #1525, it imports to 751,755 bytes for 112.7 s of clips, 6,670 bytes a second. Every other
+  track's keys are the same bytes as before.

@@ -29,10 +29,11 @@ extends Resource
 		emit_changed()
 ## How fast the character gets up to speed.
 @export_range(1.0, 80.0, 0.5, "suffix:m/s²") var acceleration := 28.0
+## How fast a sprinting character on its feet accelerates above `run_speed`, so `Jog -> Sprint`
+## has a readable drive ramp instead of snapping to top speed in a few ticks (0: `acceleration`).
+@export_range(0.0, 80.0, 0.5, "suffix:m/s²") var sprint_acceleration := 15.0
 ## How fast the character stops when the stick is let go.
 @export_range(1.0, 80.0, 0.5, "suffix:m/s²") var deceleration := 36.0
-## How fast the body turns to face where it goes.
-@export_range(1.0, 40.0, 0.5, "suffix:rad/s") var turn_speed := 12.0
 ## A move stick pushed less than this share of the way walks instead of running.
 @export_range(0.0, 1.0, 0.01) var walk_below_push := 0.45
 ## The least share of the walking (or crouching) speed a light push of the stick gives, so a
@@ -40,6 +41,17 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var least_walk_share := 0.5
 ## Ground speed above `walk_speed` by more than this counts as a run (the run clip plays).
 @export_range(0.0, 3.0, 0.01, "suffix:m/s") var run_above_walk := 0.35
+@export_subgroup("Stops")
+## How fast a body on its feet slows, the stick let go, while it moves no faster than
+## `walk_speed`: the walk's stop. Each gait's stop slows the body over the ground its stop clip's
+## feet cover (`gds/Walk_Stop`, `gds/Jog_Stop`, `gds/Sprint_Stop` in `locomotion.json`), so the
+## clip plays to its end as the body comes to rest; a faster stop leaves the clip's feet sliding.
+## The defaults cover 0.48 m from the walk, 1.96 m from the jog and 4.82 m from the sprint.
+@export_range(0.5, 80.0, 0.01, "suffix:m/s²") var walk_stop_deceleration := 2.84
+## The same between `walk_speed` and `run_speed`: the jog's stop, after which the walk's slows it.
+@export_range(0.5, 80.0, 0.01, "suffix:m/s²") var run_stop_deceleration := 4.38
+## The same above `run_speed`: the sprint's stop, after which the jog's and the walk's slow it.
+@export_range(0.5, 80.0, 0.01, "suffix:m/s²") var sprint_stop_deceleration := 4.57
 
 @export_group("Jump")
 ## How high a standing jump rises when the button is held.
@@ -160,8 +172,88 @@ extends Resource
 @export_range(0.0, 30.0, 0.1, "suffix:m/s") var land_clip_speed := 4.5
 ## How long the landing holds the body in its landing state.
 @export_range(0.0, 2.0, 0.05, "suffix:s") var land_time := 0.3
+## A landing from this fall speed or faster is a hard one (gdstudio #1535): the body is held for
+## `hard_land_time`, as an action holds it (it neither moves, turns, jumps nor aims), in its landing
+## state all that time (`CharacterLanding`), until the stick is pushed: a push ends the hold on
+## that tick and the body moves at once (gdstudio #1565). The hard landing clip's
+## `fall_speed.from`.
+@export_range(0.0, 30.0, 0.1, "suffix:m/s") var hard_land_speed := 9.0
+## How long a hard landing holds the body: the hard landing clip's `control` frame (`gds/Land_Hard`
+## gives control back at its frame 20 of 30 a second). 0: a hard landing holds nothing.
+@export_range(0.0, 2.0, 0.01, "suffix:s") var hard_land_time := 20.0 / 30.0
+## The share of its ground speed a body keeps on a hard landing, which it then loses by
+## `deceleration`: 0 stops it where it lands, as the hard landing clip stands in place (its feet
+## would slide under a body still moving).
+@export_range(0.0, 1.0, 0.01) var hard_land_keep := 0.0
 ## A body slower than this on the ground counts as standing still.
 @export_range(0.0, 1.0, 0.01, "suffix:m/s") var stand_speed := 0.15
+
+@export_group("Turns")
+## Plays the running reversal and pivot clips (`Jog_Turn_90`, `Jog_Turn_180`, `Sprint_Turn_180`)
+## when a running body reverses or cuts off sharply (both Look and Root motion modes). Off: skips
+## running turn clips so the body stays in the ground locomotion blend at normal `turn_facing` pace
+## (standing turns on the spot, starts and stops stay on).
+@export var run_turn_clips := true
+## How fast a body on its feet with the stick pushed sheds the part of its velocity that is not the
+## way it is asked to go (gdstudio #1565): the brake of a reversal (the part going back) and the
+## side slip of a cut (the part across), while the part along the wish speeds up by `acceleration`.
+## A sprint reversal (6.5 m/s) brakes to a stand in 0.16 s and 0.53 m and runs the new way at once.
+## 0: the whole velocity moves toward the goal by `acceleration` (as before #1565).
+@export_range(0.0, 120.0, 0.5, "suffix:m/s²") var brake_deceleration := 40.0
+## How fast the body on foot turns to face where it goes (aiming: `aim_turn_speed`): the share of
+## the turn left that it turns in a second, at most `turn_rate_most`.
+@export_range(1.0, 40.0, 0.5, "suffix:rad/s") var turn_speed := 9.0
+## The fastest the body on foot turns to face where it goes (gdstudio #1574): a quarter turn of the
+## keys takes about 0.3 s, never a snap. 0: no limit (only `turn_speed`, as before #1574).
+@export_range(0.0, 1440.0, 5.0, "suffix:deg/s") var turn_rate_most := 400.0
+@export_subgroup("Look")
+## Degrees between where a running body moves and where the stick asks it to go from which a
+## reversal is drawn over it, and from `look_pivot_angle` a pivot (a quarter turn of the keys is a
+## steer: the default is above 90, gdstudio #1565). The body itself steers either way.
+@export_range(90.0, 180.0, 1.0, "suffix:deg") var look_reversal_angle := 135.0
+@export_range(10.0, 180.0, 1.0, "suffix:deg") var look_pivot_angle := 100.0
+## Seconds a jog reversal is drawn, from the plant to facing the new way (gdstudio #1574): the
+## clip from `turn_look_lead` before its turn to its turn's end, sped up to last this long.
+@export_range(0.1, 2.0, 0.01, "suffix:s") var jog_reversal_look_time := 0.5
+## Seconds a sprint reversal is drawn, as above: a faster body plants harder and turns longer.
+@export_range(0.1, 2.0, 0.01, "suffix:s") var sprint_reversal_look_time := 0.6
+## Seconds a pivot (a cut off at a jog) is drawn, as above.
+@export_range(0.1, 2.0, 0.01, "suffix:s") var pivot_look_time := 0.4
+## Seconds of the clip's own time before its turn begins from which the look plays: the plant and
+## the weight going over it.
+@export_range(0.0, 0.6, 0.01, "suffix:s") var turn_look_lead := 0.2
+## Degrees the stick may move from the way a reversal or a pivot was drawn for before the look
+## gives way to it (the drawn body follows the stick's way within it).
+@export_range(10.0, 60.0, 1.0, "suffix:deg") var turn_look_cut_angle := 40.0
+## Seconds in which the drawn body's turn left by a look that was cut (or ran past the facing)
+## halves as it eases onto the body's facing.
+@export_range(0.01, 0.3, 0.01, "suffix:s") var turn_look_settle := 0.06
+@export_subgroup("Root motion")
+## Moves a body that reverses or cuts off at a run by its clip's own root (`CharacterTurnMotion`,
+## gdstudio #1442): it keeps going the old way while it brakes over the planted foot, turns, and
+## speeds up the new way. The body's path is the clip's until its turn is made or the stick asks for
+## another way (gdstudio #1565), so it answers the stick late (1.5 to 2.2 s at a jog and a sprint):
+## off by default. Off: the body steers by `brake_deceleration` and `acceleration` and turns at
+## `turn_speed`, and the clip is drawn over it as a short look (the Look group).
+@export var turn_root_motion := false
+## With `turn_root_motion`: degrees between where a running body moves and where the stick asks it
+## to go from which it cuts off on the clip's root (a pivot clip), and from `reversal_angle`
+## reverses.
+@export_range(10.0, 180.0, 1.0, "suffix:deg") var pivot_angle := 60.0
+@export_range(90.0, 180.0, 1.0, "suffix:deg") var reversal_angle := 135.0
+## Seconds over which the body's own steering takes over from the clip's velocity once its turn is
+## made (0: at once).
+@export_range(0.0, 1.0, 0.01, "suffix:s") var turn_hand_back := 0.25
+## The reversal clips by gait (`run`, `sprint`); the body follows `<name>_L` or `<name>_R`, the
+## side it turns to, when its record in `locomotion.json` has travel and turn curves.
+@export var reversal_clips: Dictionary[StringName, StringName] = {
+	&"run": &"gds/Jog_Turn_180",
+	&"sprint": &"gds/Sprint_Turn_180",
+}
+## The pivot clips (a quarter turn) by gait, as above.
+@export var pivot_clips: Dictionary[StringName, StringName] = {
+	&"run": &"gds/Jog_Turn_90",
+}
 
 @export_group("Body")
 ## The capsule's radius.
@@ -189,3 +281,97 @@ func gravity() -> float:
 ## Speed at the moment of take-off for the jump above.
 func jump_speed() -> float:
 	return 2.0 * jump_height / jump_rise_time
+
+
+## How long a body is in its landing state after a fall of `fall` m/s: below `land_clip_speed`
+## `now`, what is left of the last landing's; else `land_time`, or `hard_land_time` when longer
+## from `hard_land_speed`.
+func land_time_after(fall: float, now: float) -> float:
+	if fall < land_clip_speed:
+		return now
+	return maxf(land_time, land_hold_after(fall))
+
+
+## How long a landing from a fall of `fall` m/s holds the body: `hard_land_time` from
+## `hard_land_speed` (and `land_clip_speed`), else 0.
+func land_hold_after(fall: float) -> float:
+	return hard_land_time if fall >= maxf(hard_land_speed, land_clip_speed) else 0.0
+
+
+## How fast a body's ground speed `speed` moves toward its goal, the stick pushed by `strength`
+## (0 when let go): `acceleration` while pushed, the stop deceleration of `speed`'s gait when let
+## go `on_feet` (grounded, standing, no action holding it; over the stop clip, gdstudio #1415),
+## and `deceleration` otherwise.
+func steer_rate(strength: float, speed: float, on_feet: bool) -> float:
+	if strength > 0.0:
+		return acceleration
+	return stop_deceleration(speed) if on_feet else deceleration
+
+
+## The ground velocity `flat` moved toward `goal` over `delta` at `rate`. With `braking` (a body on
+## its feet) and the stick pushed, the part of `flat` across the goal and any part going back from
+## it are shed by `brake_deceleration` while the part along it moves to the goal's speed by `rate`
+## (gdstudio #1565): a straight run is the same as `move_toward`, a turn brakes and goes at once.
+func steer_toward(
+	flat: Vector3, goal: Vector3, rate: float, delta: float, braking: bool
+) -> Vector3:
+	if not braking or brake_deceleration <= 0.0 or goal.is_zero_approx():
+		return flat.move_toward(goal, rate * delta)
+	var way := goal.normalized()
+	var along := flat.dot(way)
+	var across := flat - way * along
+	var brake := maxf(brake_deceleration, rate)
+	var target := goal.length()
+	var along_rate := rate
+	if along < 0.0:
+		along_rate = brake
+	elif sprint_acceleration > 0.0 and target > run_speed and along >= run_speed and target > along:
+		along_rate = minf(rate, sprint_acceleration)
+	along = move_toward(along, target, along_rate * delta)
+	return way * along + across.move_toward(Vector3.ZERO, brake * delta)
+
+
+## `facing` (radians) turned toward `target` over `delta` seconds on foot: by `turn_speed`'s share
+## of what is left, at most `turn_rate_most` (gdstudio #1574). Shared by the body's step and the
+## AI's lean tick, so the server and a predicting client turn it alike.
+func turn_facing(facing: float, target: float, delta: float) -> float:
+	var step := angle_difference(facing, target) * clampf(turn_speed * delta, 0.0, 1.0)
+	if turn_rate_most > 0.0:
+		var most := deg_to_rad(turn_rate_most) * delta
+		step = clampf(step, -most, most)
+	return facing + step
+
+
+## The seconds a reversal or a pivot of `gait` (`run`, `sprint`) is drawn (the Look group).
+func turn_look_time(reversal: bool, gait: StringName) -> float:
+	if not reversal:
+		return pivot_look_time
+	return sprint_reversal_look_time if gait == &"sprint" else jog_reversal_look_time
+
+
+## How fast a body on its feet with the stick let go slows at ground speed `speed`: the stop
+## deceleration of the gait whose speed band it is in. A function of the speed alone, so a
+## predicting client and the server stop a body at the same place.
+func stop_deceleration(speed: float) -> float:
+	if speed > run_speed:
+		return sprint_stop_deceleration
+	if speed > walk_speed:
+		return run_stop_deceleration
+	return walk_stop_deceleration
+
+
+## The ground a body on its feet covers from ground speed `speed` to rest with the stick let go,
+## by the stop decelerations (m): what an AI's navigator leaves itself to stop on its point.
+func stop_distance(speed: float) -> float:
+	var bands: Array[Array] = [
+		[run_speed, sprint_stop_deceleration],
+		[walk_speed, run_stop_deceleration],
+		[0.0, walk_stop_deceleration],
+	]
+	var distance := 0.0
+	var top := maxf(speed, 0.0)
+	for band in bands:
+		var bottom: float = minf(band[0], top)
+		distance += (top * top - bottom * bottom) / (2.0 * maxf(band[1], 0.01))
+		top = bottom
+	return distance

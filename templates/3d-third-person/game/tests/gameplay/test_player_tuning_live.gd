@@ -44,11 +44,18 @@ func test_every_number_has_its_default_pinned() -> void:
 		&"run_speed": 4.0,
 		&"sprint_speed": 6.5,
 		&"acceleration": 28.0,
+		&"sprint_acceleration": 15.0,
 		&"deceleration": 36.0,
-		&"turn_speed": 12.0,
+		&"run_turn_clips": true,
+		&"brake_deceleration": 40.0,
+		&"turn_speed": 9.0,
+		&"turn_rate_most": 400.0,
 		&"walk_below_push": 0.45,
 		&"least_walk_share": 0.5,
 		&"run_above_walk": 0.35,
+		&"walk_stop_deceleration": 2.84,
+		&"run_stop_deceleration": 4.38,
+		&"sprint_stop_deceleration": 4.57,
 		&"jump_height": 1.25,
 		&"jump_rise_time": 0.4,
 		&"fall_gravity_scale": 1.35,
@@ -86,7 +93,24 @@ func test_every_number_has_its_default_pinned() -> void:
 		&"knockback_speed": 5.0,
 		&"land_clip_speed": 4.5,
 		&"land_time": 0.3,
+		&"hard_land_speed": 9.0,
+		&"hard_land_time": 20.0 / 30.0,
+		&"hard_land_keep": 0.0,
 		&"stand_speed": 0.15,
+		&"look_reversal_angle": 135.0,
+		&"look_pivot_angle": 100.0,
+		&"jog_reversal_look_time": 0.5,
+		&"sprint_reversal_look_time": 0.6,
+		&"pivot_look_time": 0.4,
+		&"turn_look_lead": 0.2,
+		&"turn_look_cut_angle": 40.0,
+		&"turn_look_settle": 0.06,
+		&"turn_root_motion": false,
+		&"pivot_angle": 60.0,
+		&"reversal_angle": 135.0,
+		&"turn_hand_back": 0.25,
+		&"reversal_clips": {&"run": &"gds/Jog_Turn_180", &"sprint": &"gds/Sprint_Turn_180"},
+		&"pivot_clips": {&"run": &"gds/Jog_Turn_90"},
 		&"radius": 0.34,
 		&"height": 1.8,
 		&"fall_limit": -25.0,
@@ -125,16 +149,28 @@ func test_acceleration_sets_how_fast_it_gets_up_to_speed() -> void:
 	assert_float(_player.ground_speed()).is_equal_approx(_tuning.run_speed, 0.1)
 
 
-func test_deceleration_sets_how_fast_it_stops() -> void:
+func test_the_run_stop_deceleration_sets_how_fast_it_stops() -> void:
+	# On its feet the body slows by its gait's stop deceleration (gdstudio #1415).
 	InputSim.key(KEY_W, true)
 	await _ticks(40)
 	InputSim.key(KEY_W, false)
-	_tuning.deceleration = 6.0
+	_tuning.run_stop_deceleration = 6.0
 	await _ticks(10)
 	assert_float(_player.ground_speed()).is_equal_approx(_tuning.run_speed - 1.0, 0.15)
 
 
+func test_deceleration_sets_how_fast_it_stops_crouched() -> void:
+	InputSim.key(KEY_C, true)
+	InputSim.key(KEY_W, true)
+	await _ticks(40)
+	InputSim.key(KEY_W, false)
+	_tuning.deceleration = 3.0
+	await _ticks(10)
+	assert_float(_player.ground_speed()).is_equal_approx(_tuning.crouch_speed - 0.5, 0.15)
+
+
 func test_turn_speed_sets_how_fast_it_faces_where_it_goes() -> void:
+	_tuning.turn_rate_most = 0.0
 	_tuning.turn_speed = 1.0
 	InputSim.key(KEY_D, true)
 	await _ticks(6)
@@ -147,6 +183,25 @@ func test_turn_speed_sets_how_fast_it_faces_where_it_goes() -> void:
 	var fast := absf(angle_difference(_player.facing, PI / 2.0))
 	assert_float(slow).is_greater(1.0)
 	assert_float(fast).is_less(0.3)
+
+
+func test_turn_rate_most_caps_how_fast_it_faces_where_it_goes() -> void:
+	# From facing +z (PI is away from the view), D asks for a quarter turn; at 300 degrees a second
+	# six ticks turn it 30 degrees, at no limit `turn_speed` alone turns it further (gdstudio #1574).
+	_tuning.turn_speed = 40.0
+	_tuning.turn_rate_most = 300.0
+	_player.facing = PI
+	InputSim.key(KEY_D, true)
+	await _ticks(6)
+	var capped := absf(angle_difference(PI, _player.facing))
+	InputSim.key(KEY_D, false)
+	_player.facing = PI
+	_tuning.turn_rate_most = 0.0
+	InputSim.key(KEY_D, true)
+	await _ticks(6)
+	var free := absf(angle_difference(PI, _player.facing))
+	assert_float(rad_to_deg(capped)).is_between(25.0, 31.0)
+	assert_float(rad_to_deg(free)).is_greater(70.0)
 
 
 func test_jump_height_and_rise_time_change_the_jump_at_once() -> void:

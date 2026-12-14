@@ -34,6 +34,9 @@ static func can_take(body: Character) -> bool:
 		or command.previous_weapon_pressed
 		or command.unarmed_pressed
 		or command.melee_pressed
+		or command.lean_left
+		or command.lean_right
+		or body.peek_motion.leaning()
 	):
 		return false
 	# A melee blow (gdstudio #1254), and the fire press of a melee weapon that throws one, take the
@@ -73,6 +76,8 @@ static func can_take(body: Character) -> bool:
 		return false
 	# A move made again (after a wall, see `move`) would ride a moving floor twice.
 	if body.get_platform_velocity() != Vector3.ZERO:
+		return false
+	if not body.turn_motion.lets_lean(body, body._wish_direction()):
 		return false
 	var settings := body.vault_settings
 	if settings != null:
@@ -157,7 +162,7 @@ static func _steer(body: Character, wish: Vector3, delta: float) -> void:
 	var flat := Vector3(body.velocity.x, 0.0, body.velocity.z)
 	var strength := wish.length()
 	var goal := Vector3.ZERO
-	var rate := tuning.deceleration
+	var rate := tuning.stop_deceleration(flat.length())
 	if strength > 0.0:
 		var command := body.last_command
 		var speed := tuning.run_speed * strength
@@ -171,7 +176,7 @@ static func _steer(body: Character, wish: Vector3, delta: float) -> void:
 			speed = minf(speed, body._push_cap)
 		goal = wish.normalized() * speed
 		rate = tuning.acceleration
-	flat = flat.move_toward(goal, rate * delta)
+	flat = tuning.steer_toward(flat, goal, rate, delta, true)
 	body.velocity.x = flat.x
 	body.velocity.z = flat.z
 	if body.aiming:
@@ -181,9 +186,7 @@ static func _steer(body: Character, wish: Vector3, delta: float) -> void:
 		)
 		body._present_facing()
 	elif strength > 0.0:
-		body.facing = lerp_angle(
-			body.facing, atan2(wish.x, wish.z), clampf(tuning.turn_speed * delta, 0.0, 1.0)
-		)
+		body.facing = tuning.turn_facing(body.facing, atan2(wish.x, wish.z), delta)
 		body._present_facing()
 
 

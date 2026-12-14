@@ -98,7 +98,7 @@ checks what the body does between its contacts: its centre of mass
 on the arc of a free fall while nothing touches it, the planted arm giving and then straight, the landing leg reaching,
 an arm that has let go staying under its shoulder's height and gaining speed without a snap, the legs going over
 together with no leg astride, folded shut, snapped or held
-([the vault clips](../../engines/godot/third-person/clips.md#vault-clips)).
+([the vault clips](../../engines/godot/third-person/vault-clips.md#vault-clips)).
 
 - **Approach:** Where a body leaves the ground, key the pelvis from the centre of mass, not by eye: write its
   height for every frame (free fall between contacts, a curve with a height and speed at each end while a limb
@@ -223,10 +223,14 @@ transitions to the Universal Animation Library's crouch, on the Quaternius unive
   pair; since kit #1286 each poses `CharacterBodies.FEMALE` and `MALE` (the prototype `form` bodies) as well, and
   `limb_overlap.py --brief --json <clips>/bodies_overlap.json` writes each clip's deepest crossing a body with the
   clip file's SHA-256, which the Godot suites read (`tests/fixtures/bodies_overlap.gd`), so a rebuilt file that was not
-  measured again fails. A folder with one clip file a body has one report a file, `<file>_overlap.json`, measured on
-  the body that plays it (the prone clips, kit #1293). `test_limb_overlap.py` runs on the `form` bodies by
-  default (`--model` for others). The
-  prototype male's thighs meet by 1.9 mm at rest, which the self-test allows (`REST_MM`, 2.5).
+  measured again fails. The report also names what made its numbers (kit #1479, `measure_hash.py` beside the
+  script): `measure_sha256`, the hash of `limb_overlap.py`'s code with its comments, docstrings and layout taken
+  out, and `bodies_sha256`, each measured body file's hash; `BodiesOverlap.problems` fails on either, so a change to
+  the measure's code or a rebuilt body means every report is measured again in the same pull request
+  ([Rebuilding](build-scripts.md#rebuilding)). A folder with one clip file a body has one report a file,
+  `<file>_overlap.json`, measured on the body that plays it (the prone clips, kit #1293). `test_limb_overlap.py`
+  runs on the `form` bodies by default (`--model` for others). The prototype male's thighs meet by
+  1.9 mm at rest, which the self-test allows (`REST_MM`, 2.5).
 - **A check that reads a clip file measures every key at the file's own rate.** A glb has key times in seconds and
   no frame rate. `limb_overlap.py`'s command line reads the rate from the key times (`clip_rate()`: the lowest of 24,
   25, 30, 48, 50, 60 and 120 at which every key is a whole frame; `--fps` for a file that fits none), sets the scene
@@ -371,6 +375,12 @@ transitions to the Universal Animation Library's crouch, on the Quaternius unive
   meet. **Watch out for:** on the same pose the limb check read touching hands 3 to 4 mm deeper than `HandContact`,
   and `measure("l", true)` reads the left hand into the right, never the right into the left. **Seen:** gdstudio
   #1081 (PR #1103), 2026-11-11.
+- **Approach:** Give a transition's knees their own direction each way (going down, coming up), and judge the way up
+  from behind by numbers held in the build: the knees apart side to side (`calf_l` to `calf_r`) against the lying
+  pose's and the crouch's, and the pelvis against the height it ends at. **Watch out for:** the prone get-up drew
+  its knees with the way down's one value (`UNDER_KNEE`), so they spread 0.84 m apart halfway up against 0.31 m
+  lying and 0.52 m crouched (a frog), and the pelvis rose 35 mm past the crouch before sinking into it. **Seen:**
+  gdstudio #1580 (PR #1590, open: `UP_KNEE`, `UP_KNEES_LIMIT` 0.60 m, `UP_OVERSHOOT_LIMIT` 2 mm), 2026-11-17.
 
 ### Clips under a hold that carries the weapon {#clips-under-a-hold}
 

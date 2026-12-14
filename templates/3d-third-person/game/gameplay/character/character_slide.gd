@@ -29,6 +29,10 @@ var time := 0.0
 var amount := 0.0
 ## Seconds until another slide may start.
 var cooldown := 0.0
+## How far the drawn body still lies in the slide's exit, 0 to 1 (`BodyMachine.exit_lying()`, set
+## by the `CharacterAnimation` each frame; cosmetic, never stepped or sent): the body stands in
+## 0.12 s, the exit clip draws its rise over `CharacterAnimation.slide_exit_time`.
+var exit_lying := 0.0
 ## Seconds until a slide gets its entry boost again.
 var boost_cooldown := 0.0
 ## The ground speed a jump out of the slide (or a slide off an edge) carries in the air, m/s; 0
@@ -209,6 +213,27 @@ func camera_height(body: Character) -> float:
 		return body.tuning.camera_height
 	var low := body.slide_tuning.camera_height
 	return lerpf(body.tuning.camera_height, low, smoothstep(0.0, 1.0, amount))
+
+
+## How much of the held weapon's grip pose (`WeaponDef.grip_clip`) plays over the body now, 0 to 1:
+## all of it, but a weapon whose clips are made for an upright body (`WeaponDef.clips_upright`,
+## the rifle: its idle holds the whole upper body) gives the trunk back to the slide's clip as the
+## body drops into the slide, and takes it again as it rises. The rifle's standing idle over the
+## slide's laid-back hips lay the trunk flat on its back, 20 degrees past the pistol's slide
+## (kit #1413). The hold's own modifiers keep the hands on the gun.
+static func grip_share(body: Character, hold: WeaponDef) -> float:
+	if hold == null or not hold.clips_upright:
+		return 1.0
+	return 1.0 - lying(body)
+
+
+## How far `body` lies in a slide now, 0 to 1, eased: 0 off it, 1 laid back; while the slide's
+## exit draws the body rising, by the exit (`exit_lying`), so the rifle's grip and stance give the
+## trunk back as the drawn body rises, not as the capsule stands (gdstudio #1577).
+static func lying(body: Character) -> float:
+	if body == null:
+		return 0.0
+	return maxf(smoothstep(0.0, 1.0, body._slide.amount), body._slide.exit_lying)
 
 
 ## True when a capsule `height` tall (a little thinner, lifted off the floor) fits where the body

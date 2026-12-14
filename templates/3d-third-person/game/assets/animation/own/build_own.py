@@ -15,7 +15,9 @@ Every clip passes every check of `gdsanim/checks.py` on every body before anythi
 build says the check was not run and writes nothing unless `--no-overlap` is given). A failed build leaves the
 last good file in place and exits 1; the last line of a good build is `BUILT <file>`. A shipped file's limb
 numbers on every body are written beside it as `bodies_overlap.json` with the file's SHA-256, which the Godot
-suite reads (`tests/fixtures/bodies_overlap.gd`): a file that was rebuilt and not measured fails there.
+suite reads (`tests/fixtures/bodies_overlap.gd`): a file that was rebuilt and not measured fails there. The report
+also carries the hash of the measure's code and of each body file (`../measure_hash.py`, kit #1479), so it fails as
+well when `../limb_overlap.py` or a body is no longer the one measured, here under `--check` and in the suite.
 
 `--check` builds and compares with the files on disk instead of writing: exit 1 when a byte differs.
 """
@@ -32,9 +34,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ## Blender's Python must not leave `__pycache__` folders in the game (the layout test refuses them).
 QUIET = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+sys.dont_write_bytecode = True  # also when run without -B: no `__pycache__` beside `../measure_hash.py`
 sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(HERE.parent))
 
-from clips import crouch_idle, crouch_walk, directed, gait, idle, lean, moves, stance  # noqa: E402
+import measure_hash  # noqa: E402
+from clips import crouch_idle, crouch_walk, directed, gait, idle, jump, lean, moves, stance, turns  # noqa: E402
 from clips.joined import Joined, described  # noqa: E402
 from gdsanim import build, selftest, style  # noqa: E402
 from gdsanim.rig import Rig  # noqa: E402
@@ -62,6 +67,15 @@ TYPES = {
     "crouch_walk": ("Crouch_Walk", crouch_walk.describe),
     "stand_to_crouch": ("Stand_To_Crouch", stance.describe_down),
     "crouch_to_stand": ("Crouch_To_Stand", stance.describe_up),
+    "jump_start": ("Jump_Start", jump.describe_start),
+    "jump_start_run_l": ("Jump_Start_Run_L", jump.describe_start_run_l),
+    "jump_start_run_r": ("Jump_Start_Run_R", jump.describe_start_run_r),
+    "jump_rise": ("Jump_Rise", jump.describe_rise),
+    "jump_apex": ("Jump_Apex", jump.describe_apex),
+    "jump_fall": ("Jump_Fall", jump.describe_fall),
+    "land_soft": ("Land_Soft", jump.describe_land_soft),
+    "land_hard": ("Land_Hard", jump.describe_land_hard),
+    "land_to_jog": ("Land_To_Jog", jump.describe_land_to_jog),
     "walk_back": ("Walk_Back", directed.walk_back),
     "walk_left": ("Walk_Left", directed.walk_left),
     "walk_right": ("Walk_Right", directed.walk_right),
@@ -74,8 +88,9 @@ TYPES = {
     "lean_back": ("Lean_Back", lean.lean_back),
     "lean_ref": ("Lean_Ref", lean.reference),
 }
-## The types that are a family of clips (kit #1156: a start or a stop on the left foot and on the right): a review
-## file holds every clip of the family once per style, and one letter of `picks.json` picks them all.
+## The types that are a family of clips (kit #1156: a start or a stop on the left foot and on the right; gdstudio
+## #1525: a running stop's entries between the strikes too): a review file holds the family's clips on a strike once
+## per style, and one letter of `picks.json` picks them all.
 FAMILIES = {
     "idle_to_walk": ("Idle_To_Walk", moves.family("walk", True)),
     "idle_to_jog": ("Idle_To_Jog", moves.family("jog", True)),
@@ -83,6 +98,12 @@ FAMILIES = {
     "walk_stop": ("Walk_Stop", moves.family("walk", False)),
     "jog_stop": ("Jog_Stop", moves.family("jog", False)),
     "sprint_stop": ("Sprint_Stop", moves.family("sprint", False)),
+    # Kit #1157: a reversal by the foot that plants, a pivot and a turn on the spot by the way it turns.
+    "jog_turn_90": ("Jog_Turn_90", turns.family("jog_turn_90")),
+    "jog_turn_180": ("Jog_Turn_180", turns.family("jog_turn_180")),
+    "sprint_turn_180": ("Sprint_Turn_180", turns.family("sprint_turn_180")),
+    "turn_in_place_90": ("Turn_In_Place_90", turns.family("turn_in_place_90")),
+    "turn_in_place_180": ("Turn_In_Place_180", turns.family("turn_in_place_180")),
 }
 ## Every clip of a family by its own name, with the name `picks.json` picks it under.
 MEMBERS = {name: (pick, describe) for pick, members in FAMILIES.values() for name, describe in members}
@@ -120,6 +141,41 @@ GROUPS = {
         "Jog_Stop_R",
         "Sprint_Stop_L",
         "Sprint_Stop_R",
+        "Jog_Turn_90_L",
+        "Jog_Turn_90_R",
+        "Jog_Turn_180_L",
+        "Jog_Turn_180_R",
+        "Sprint_Turn_180_L",
+        "Sprint_Turn_180_R",
+        "Turn_In_Place_90_L",
+        "Turn_In_Place_90_R",
+        "Turn_In_Place_180_L",
+        "Turn_In_Place_180_R",
+        "Jog_Stop_02",
+        "Jog_Stop_04",
+        "Jog_Stop_06",
+        "Jog_Stop_08",
+        "Jog_Stop_12",
+        "Jog_Stop_14",
+        "Jog_Stop_16",
+        "Jog_Stop_18",
+        "Sprint_Stop_02",
+        "Sprint_Stop_04",
+        "Sprint_Stop_06",
+        "Sprint_Stop_08",
+        "Sprint_Stop_11",
+        "Sprint_Stop_13",
+        "Sprint_Stop_15",
+        "Sprint_Stop_17",
+        "Jump_Start",
+        "Jump_Start_Run_L",
+        "Jump_Start_Run_R",
+        "Jump_Rise",
+        "Jump_Apex",
+        "Jump_Fall",
+        "Land_Soft",
+        "Land_Hard",
+        "Land_To_Jog",
     ]
 }
 ## The deepest a limb may be inside another part of the body, on every body (mm).
@@ -181,6 +237,8 @@ def make(args, builts: list, frozen: list, rig: Rig, bodies: list, out: Path) ->
     limbs_report = {
         "clips_file": out.name,
         "sha256": hashlib.sha256(result["glb"]).hexdigest(),
+        "measure_sha256": measure_hash.script_sha256(),
+        "bodies_sha256": measure_hash.bodies_sha256(body.path for body in bodies),
         "fps": build.FPS,
         "limit_mm": OVERLAP_MM,
         "clips": brief,
@@ -227,6 +285,9 @@ def main() -> int:
     joined = Joined(rig, solver, styles, picks, TYPES)
     if args.what == "review" and args.name in FAMILIES:
         _, members = FAMILIES[args.name]
+        # The variants are compared on the clips that begin on a strike; a stop's entries between the strikes
+        # (`moves.ENTRIES`) are built from the picked letter only, for the shipped file.
+        members = [(name, describe) for name, describe in members if moves.on_strike(name)]
         builts, frozen = [], []
         for letter, one in styles.items():
             for name, describe in members:

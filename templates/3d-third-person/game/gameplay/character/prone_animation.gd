@@ -83,6 +83,30 @@ static func has_aim(hold: WeaponDef) -> bool:
 	return hold != null and hold.prone_aim_clip != &""
 
 
+## Updates the prone state's aim blend space in place when the held weapon changes (gdstudio #1607).
+static func update_weapon(prone: AnimationNodeBlendTree, idle: StringName, hold: WeaponDef) -> void:
+	if prone == null:
+		return
+	var pose := prone.get_node(&"AimPose") as AnimationNodeBlendSpace1D
+	if pose == null or pose.get_blend_point_count() < 3:
+		return
+	var angles := hold.prone_aim_angles if hold != null else Vector2(25.0, 20.0)
+	pose.min_space = -maxf(angles.x, 0.1)
+	pose.max_space = maxf(angles.y, 0.1)
+	var level: StringName = hold.prone_aim_clip if has_aim(hold) else idle
+	var down: StringName = hold.prone_aim_down_clip if has_aim(hold) else idle
+	var up: StringName = hold.prone_aim_up_clip if has_aim(hold) else idle
+	(pose.get_blend_point_node(0) as AnimationNodeAnimation).animation = (
+		down if down != &"" else level
+	)
+	(pose.get_blend_point_node(1) as AnimationNodeAnimation).animation = level
+	(pose.get_blend_point_node(2) as AnimationNodeAnimation).animation = (
+		up if up != &"" else level
+	)
+	pose.set_blend_point_position(0, pose.min_space)
+	pose.set_blend_point_position(2, pose.max_space)
+
+
 ## How far `body` lies with a weapon that has a prone aim (0 up, or no such weapon; 1 lying): by
 ## this much the prone aim replaces the standing weapon layer.
 func lying(body: Character, hold: WeaponDef) -> float:
@@ -120,13 +144,19 @@ func step_crawl_share(speed: float, blend_time: float, delta: float) -> float:
 
 ## The clip a reload of `hold` plays now: its prone reload on a body that lies with a prone aim
 ## (none when it has none: the standing clip folds the arms under a lying chest), else its
-## standing one, and none where `body` lies too far for the weapon's clips (`lies_past_clips`).
+## standing one (its empty one for an empty magazine), and none where `body` lies too far for
+## the weapon's clips (`lies_past_clips`).
 ## The choice is kept, so `reload_misplaced` can tell when the body has changed.
 func reload_clip(body: Character, hold: WeaponDef) -> StringName:
 	_reload_lying = lies > 0.5
 	if hold == null or lies_past_clips(body, hold):
 		return &""
-	return hold.prone_reload_clip if _reload_lying else hold.reload_clip
+	if _reload_lying:
+		return hold.prone_reload_clip
+	# An empty magazine's reload has its own clip (kit #1508): its rounds go in at its end, so it is
+	# empty here exactly when the reload began empty, as `ChargeBolt.pulls()` reads it.
+	var weapon := body.weapon
+	return hold.standing_reload_clip(weapon != null and weapon.ammo is int and weapon.ammo == 0)
 
 
 ## True when the reload clip that plays was chosen for the other way of holding the body: a

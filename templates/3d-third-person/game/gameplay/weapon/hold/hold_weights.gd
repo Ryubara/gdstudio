@@ -17,7 +17,7 @@ const LEFT_FINGERS := 4
 var _kinds := PackedByteArray()
 var _influences := PackedFloat64Array()
 var _actives := PackedByteArray()
-var _hands := PackedFloat64Array([NAN, NAN, NAN, NAN])
+var _hands := PackedFloat64Array([NAN, NAN, NAN, NAN, NAN])
 var _elbow := NAN
 
 
@@ -33,7 +33,7 @@ func clear() -> void:
 	_kinds.clear()
 	_influences.clear()
 	_actives.clear()
-	_hands = PackedFloat64Array([NAN, NAN, NAN, NAN])
+	_hands = PackedFloat64Array([NAN, NAN, NAN, NAN, NAN])
 	_elbow = NAN
 
 
@@ -69,23 +69,29 @@ func weigh(
 			share *= 1.0 - FreeHand.gone(freed)
 		elif kind == LEFT_FINGERS and freed > 0.0:
 			share *= 1.0 - FreeHand.relaxed(freed)
-		if not is_equal_approx(_influences[index], share):
-			modifier.influence = share
-			_influences[index] = share
-		if _actives[index] != int(share > 0.0):
-			modifier.active = share > 0.0
-			_actives[index] = int(share > 0.0)
+		var on := share > 0.0 and not is_zero_approx(share)
+		# Keep `influence = 1.0` when off so Godot 4.7.2's `Skeleton3D` never restores an earlier
+		# modifier's pose backup at a downstream `influence = 0.0` node (gdstudio #1607).
+		var target := share if on else 1.0
+		if not is_equal_approx(_influences[index], target):
+			modifier.influence = target
+			_influences[index] = target
+		if _actives[index] != int(on):
+			modifier.active = on
+			_actives[index] = int(on)
 
 
 ## Gives the right hand its trigger finger's way and the left hand its thumb's way, its opening
-## and whether its fingers open together.
+## whether its fingers open together and its hook on the charging handle (`charge`, the left
+## hand's third pose: `ChargePull`).
 func hands(
 	right: HandPoseModifier,
 	left: HandPoseModifier,
 	trigger: float,
 	thumb: float,
 	opened: float,
-	together: bool
+	together: bool,
+	charge := 0.0
 ) -> void:
 	if trigger != _hands[0]:
 		right.second_weight = trigger
@@ -99,3 +105,6 @@ func hands(
 	if int(together) != int(_hands[3]):
 		left.open_together = together
 		_hands[3] = float(together)
+	if charge != _hands[4]:
+		left.third_weight = charge
+		_hands[4] = charge

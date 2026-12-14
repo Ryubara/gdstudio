@@ -59,6 +59,12 @@ cycle: a seek is a cut.
   template's blend space puts each gait at a tuned speed and plays it at its own pace, so no gait's feet hold the
   floor ([the gaits, measured](../../tools/blender/library-clip-audit.md#audit-gaits)). **Seen:** gdstudio #1150 (PR
   #1165), 2026-11-11; fixed in gdstudio #1158 ([gaits fitted to the body](#gait-fitting)).
+- **Approach:** When the held weapon changes, update the weapon layer's clips, bone filters, additive shot wiring and
+  prone aim blend points in place instead of replacing `tree.tree_root`, and bump `MomentumBlend`'s pose key on any
+  real rebuild. **Watch out for:** rebuilding the whole tree on weapon swap restarted the locomotion state machine at
+  `ground` t=0 mid-stride while leaving `pose_key` unchanged, teleporting both feet 54 to 80 cm and jolting the chest
+  5 degrees in one frame. **Seen:** gdstudio #1607, 2026-12-13 (fix: `WeaponLayers.update_weapon()`,
+  `ShotLayer.rewire()`, `ProneAnimation.update_weapon()`, `test_weapon_switch_moving.gd`).
 
 ## Stepping a tree by hand in tests {#stepping-a-tree-by-hand-in-tests}
 
@@ -154,6 +160,13 @@ stride.
   two-pass solve, so at an aim weight of 0.11 the chest took the first pass whole (80 of 80 degrees) and at an
   influence of 0 it still turned 75 degrees; a modifier that writes each bone once blended exactly (9.0 of 90 degrees at
   0.1). **Seen:** gdstudio #1318, 2026-11-11 (`test_aim_fold.gd`).
+- **Approach:** Switch a `SkeletonModifier3D` off whenever `is_zero_approx(weight)` instead of testing `weight > 0.0`,
+  keep `influence = 1.0` on inactive modifiers, and blend inside `_process_modification_with_delta` for arm-carry
+  modifiers. **Watch out for:** in Godot 4.7.2, a `5.55e-17` float remainder on `holster_time = 0.2` at 60 Hz left
+  `HoldArmSteady` active at sub-epsilon `influence` ahead of `TwoHandHold` at `1.0` and inactive finger modifiers at
+  `0.0`, making `Skeleton3D` restore the earlier arm rotations at the downstream `0.0` node (splaying both arms 56 to
+  64 cm and 89 degrees for one frame). **Seen:** gdstudio #1607, 2026-12-13 (fix: `ArmCarrySteady`, `HoldWeights`,
+  `WeaponHold`, `test_weapon_switch_moving.gd`).
 
 ## A blend worked out by hand {#a-blend-worked-out-by-hand}
 
@@ -339,9 +352,16 @@ any speed, or how a state change keeps its motion, which 3D Third Person needed 
   half and half let a planted foot slide 10 mm forward and 4 mm across in a contact, a turn blended not being a place
   blended. So each gait plays alone over a range of paces (`stretch`), the blend is kept to the speeds between, its
   stride is the weights' geometric mean, and a trim measured from the planted foot itself corrects the rest.
-- **Momentum.** A state machine transition with `xfade_time` 0 shows the new state in the same process; the
-  modifier then adds the decaying difference from the last drawn pose. A `SkeletonModifier3D` added as an internal
-  child at the front (`add_child(node, false, Node.INTERNAL_MODE_FRONT)`) runs first of the skeleton's modifiers.
+- **Momentum.** A state machine transition with `xfade_time` 0 reports its new node from
+  `get_current_node()` in the update it travels, but the skeleton shows the new pose a frame later (measured at
+  `skeleton_updated`, stepped by hand and in the running game alike), so the modifier starts the decaying difference
+  from the last drawn pose again on each of the three frames after a change (`MomentumBlend.SETTLE_FRAMES`): the
+  start on the frame the new pose arrives takes the whole jump. It stands aside while a whole-body action plays (the
+  action cross-fades in the tree) except a carried one, whose clip shows at once and whose jump it takes (lying
+  down and getting up: [prone](third-person/moves.md#prone)); a carried clip's end and its stop start it again too
+  (`ActionLayer.carried_key()`), so the clip's last pose hands over as its first was taken (gdstudio #1576). A
+  `SkeletonModifier3D` added as an internal child at the front (`add_child(node, false, Node.INTERNAL_MODE_FRONT)`)
+  runs first of the skeleton's modifiers.
 
 - **Approach:** Play a gait alone, slowed or sped up, for as many speeds as it looks right at, and blend two gaits
   only across the speeds between; measure a planted foot's slide in the world in a test that steps the body and the
@@ -350,10 +370,46 @@ any speed, or how a state change keeps its motion, which 3D Third Person needed 
   idle and the walk slid 13.6 mm across; the test at the three points alone passed. **Seen:** gdstudio #1158,
   2026-11-12 (`test_gait_speed_match.gd`: every speed under 7 mm after the stretch and the trim; 167 mm between the
   jog and the sprint before).
+- **Approach:** Where two stretched gaits meet with no speeds between (a seam), cross it over a set time
+  (`GaitSettings.gait_change_time`) and leave a blend with speeds of its own on the speed; test a speed-up through each
+  seam on every drawn update at several places in the stride. **Watch out for:** the jog alone up to 4.0 times 1.3 and
+  the sprint alone from 6.5 times 0.8 met at 5.2 m/s, so the body's 28 m/s² swapped the legs in one tick: a foot
+  0.16 to 0.33 m against the jog's 0.10; the speed tests held steady speeds. Timing every blend instead slowed the walk
+  to jog too, and a hand fading out of a crouch walk moved 0.18 m in a tick, not 0.12. **Seen:** gdstudio #1578,
+  2026-11-17 (`test_sprint_speed_up.gd`: 0.12 to 0.16 m after).
+- **Approach:** Start a blend that reads the pose a state change hands over from on the update the new state's pose
+  is drawn, not the update the playback names it, and test it on every drawn update (`skeleton_updated`) for a
+  joint moving further in one update than the blend lets it. **Watch out for:** `MomentumBlend` began on the update
+  `get_current_node()` changed, saw the old state's pose there, measured no difference, and the new pose came in
+  whole on the next update: the head moved 0.75 to 0.95 m in one frame as a slide ended in the crouch, the slide's
+  start 0.48 to 0.68 m, with every weapon and on both bodies; `test_gait_parts.gd` read only the blend's largest
+  offset, which a blend begun a frame early still showed.
+  **Seen:** gdstudio #1439, 2026-11-13 (fixed by kit #1427's `SETTLE_FRAMES`; `test_slide_end_blend.gd`, 0.16 to
+  0.18 m after).
+- **Approach:** Never start the momentum blend against a pose the body is leaving for a frame (an old state still
+  drawn under a clip that ends): hold the clip's last frame until the new state is drawn, and give a state whose pose
+  arrives late more frames of starts again (`CharacterGait.extra_settle()`), only where it is late. **Watch out for:**
+  each start loses about 8 % of its difference on its first frame at a 0.05 s half-life, so starts against the lying
+  idle moved a toe 0.18 m in a frame; and every start again holds the drawn pose back, so more of them into lying down
+  delayed the to-prone clip's arms and they caught up 0.25 m in a frame. Standing up from a crouch walk into a jog
+  drew the ground's pose on the fourth frame, after the three starts (a hand 0.20 m). **Seen:** gdstudio #1576,
+  2026-11-17 (`ActionLayer.tick`; the crouch's extra starts on into the ground too).
 - **Approach:** Feed each `AnimationNodeBlendTree` node's output to one input only; a pose used twice (the base of
   four additive differences) is two nodes. **Watch out for:** `connect_node` from an output already connected logs
   `Condition "output == p_output_node" is true` and leaves the second input empty, with nothing else said.
   **Seen:** gdstudio #1158, 2026-11-12 (the lean's base pose, three errors for four poses).
+- **Approach:** Test a blend between states on the pose as drawn, every frame, as joint speed through the change
+  (after the modifiers, `modification_processed`), not by the blend's own offset. **Watch out for:** the momentum
+  blend began as the state's name changed and the new pose came a frame later unblended (arms 20 degrees in a tick)
+  while `largest_offset()` stayed small; starting it again on every change slid a vault's planted hand 21 to 29 mm
+  (10 with one start). Main's `SETTLE_FRAMES` (kit #1427) starts it again on the frames after any change and stops it
+  while an action plays, which covers the jump's changes too: rerun every planted-hand test after a blend change.
+  **Seen:** gdstudio #1369, 2026-11-12 to 14 (`test_net_puppet_vault.gd` in CI; the jump's own `AIRBORNE` restart
+  dropped for #1427's at the merge).
+- **Approach:** When a bound is read off other moves (a jump's weapon turn held to the ground's fastest times 1.25),
+  print where its figure comes from and look at that move's frames first. **Watch out for:** a snap among those moves
+  makes the bound loose: the ground's 3712 degrees a second was one, and once #1427 smoothed it to 635 the running
+  take-off's smooth 898 failed. **Seen:** gdstudio #1369, 2026-11-14 (`test_jump_weapon_hold.gd`).
 - **Approach:** Set every `AnimationNodeSub2`'s `sub_amount` (and every `Add2`'s `add_amount`) on the tree after
   building it, and test an additive layer with the real poses at full weight on the real tree: the head goes the
   pose's way, the feet and the `ik_` targets stay on their limbs. **Watch out for:** both amounts are tree parameters
@@ -376,3 +432,64 @@ any speed, or how a state change keeps its motion, which 3D Third Person needed 
   that frame and held the body in it, so the push clip never played and the vault's hands left the top by 0.3 m;
   the transition tests passed, since their clips existed only in their own suite. **Seen:** gdstudio #1156,
   2026-11-12 (`GaitTransitions.on_foot`; `test_player_actions.gd`, `test_push_cubes.gd`, `test_vault_contacts.gd`).
+- **Approach:** Prove a cost change keeps the pose with two bodies side by side, stepped by the same commands in the
+  same frames, each skeleton's update called by hand and every bone read inside its `skeleton_updated` (what the skin
+  gets, before the engine puts the unmodified poses back); give the body under test its own copies of the clips when
+  the change is to shared ones. **Watch out for:** two players made one after the other and walked through the same
+  commands were drawn up to 1 radian apart at their first frame (the upper arm), with the change on in both.
+  **Seen:** gdstudio #1438, 2026-11-13 (`test_helper_tracks.gd`: side by side, 0 apart in place and turn).
+- **Approach:** Prove an inertialization (or any blend started on a change of state) by the drawn pose: record each
+  body bone's place in the model's frame at `skeleton_updated` every frame through the change, and fail on a move far
+  above the clip's own largest. **Watch out for:** the momentum blend began on the frame the state machine reported
+  its new node, a frame before the skeleton showed it, so it carried nothing and the new pose arrived whole: 88 cm in
+  one frame at a walk's stop, 70 cm into the crouch, for our clips and the library's alike; the blend's own test
+  checked only that it was blending. **Seen:** gdstudio #1416, 2026-11-13 (the maintainer's playtest;
+  `test_own_clip_blends.gd`); PR #1422, 11-14 (slower stops: a 1.3 rad gap at a sprint stop's start moved 23 cm in
+  the frame after the last restart; its cause:
+  [stop entries](../../tools/blender/start-stop-clips.md#taught)).
+- **Approach:** Keep a state-change blend out while an action clip covers the whole body
+  (`CharacterAnimation.is_acting(true)`); the action cross-fades in the tree. **Watch out for:** the body state
+  under a vault still changes, and a restart then took the clip's own fast motion for a jump and held it back: a
+  planted hand 16 cm off the top. **Seen:** gdstudio PR #1427, 2026-11-13 (`test_vault_contacts.gd`,
+  `test_net_puppet_vault.gd`).
+- **Approach:** Pick a start from the speed the body had before the tick that asked it to move (`START_GRACE`
+  frames since it last stood), not from its speed after. **Watch out for:** at 28 m/s² the body is at 0.47 m/s, past
+  `standing_speed` (0.3), on the first tick of a press, so the starts were never picked for the player and the idle
+  snapped to the walk in two frames; the transition tests set the speed by hand. Pick no start for an aimed walk (it
+  faces the view and strafes), and in a test that reads the steady gait after a press from standing, wait until the
+  machine is back in `ground`: once starts played, four suites read the start instead. **Seen:** gdstudio #1416,
+  2026-11-13 (PR #1427: pistol carry, aim release, rifle run state, a ragdoll that died mid-start).
+- **Approach:** Never send a state machine somewhere because `get_current_node()` reads a state: `travel()` is only a
+  request until the tree advances. Keep the state last asked (`GaitTransitions._asked`, set in `route()`) and travel
+  there. **Watch out for:** a crouch asked during a stop clip asked for `crouch`; the same frame's `step()` still read
+  `gait_transition` and sent the machine to `ground`, the last request won, and the body stood drawn over its
+  crouched capsule for as long as it crouched (an AI in cover looked stuck, shots at its chest flew over the capsule).
+  **Seen:** gdstudio #1412, 2026-11-13 (`test_a_crouch_asked_during_a_stop_takes_the_body_to_the_crouch`).
+- **Approach:** Prove a takeoff begun in a transition clip by the machine's state on each drawn update of the jump,
+  and by the weapon's turn there against the stop it leaves and the rest of its jump. **Watch out for:** a jump pressed
+  in a stop clip flew on the ground's pose, its gun 244 degrees a second at the takeoff; once the momentum blend
+  carried the stop's pose, that turn read 41 with the bug and without it, so only the state shows the fault. Read the
+  muzzle node's -Z, as the pistol node's own -Z points to the side. **Seen:** gdstudio #1462, 2026-11-14
+  (`test_aimed_takeoff.gd`).
+- **Approach:** Carry no pose speed into the standing take-off and start the momentum blend on one frame more for it
+  (`JumpAnimation.carries_speed()`, `extra_settle()`): after a stop clip its pose is drawn a tick later than a gait's.
+  Test a move begun in a stop clip from a stop on each foot. **Watch out for:** one run holds one gait phase; a shift
+  earlier (a longer landing) moved it to the right foot, where the gun turned 43 degrees a second, on main too. With
+  #1536's three settle frames the last start fell on the frame the pose arrived (36); a longer half life only moved
+  that turn into the air. **Seen:** PR #1530, 2026-11-14 (`test_aimed_takeoff.gd`: 27 to 29 after, both feet).
+- **Approach:** A transition played by the ground the body covers needs a body that covers the clip's ground: give the
+  controller a deceleration (or an acceleration) per gait that covers the clip's `travel`, follow the clip until the
+  body is at rest, count from the tick the input changed (its velocity times a tick), and test the distance and a
+  planted foot's slide over the whole transition. **Watch out for:** the stops were played by travel while the body
+  stopped by one 36 m/s² in a tenth of the clip's ground; the clip then played the rest at its own pace, in place, its
+  feet sliding 106 mm; the tests checked only that a stop clip played. `get_position_delta()` is no tick's ground on a
+  puppet (placed, never stepped): an AI puppet's stop seeked to its end at once. **Seen:** gdstudio #1415, 2026-11-13
+  (0.19 m of the jog stop's 1.96 before, 1.965 after); PR #1422, 11-14 (an AI puppet).
+- **Approach:** Play a clip by the ground only while its travel curve still moves: from the frame its curve is within
+  its rounding of the end (`GaitClips.travel_end`) let it play on at its own pace, and hold its pace to a share of
+  its own once the body is slower than `standing_speed` (`GaitTransitions.STOP_PACE_MOST`, 2, never more than 0.1 s
+  behind its ground), since the body's last braking need not be the clip's ease to rest.
+  **Watch out for:** a stop's curve creeps its last 0.1 mm over its settle (frames 30 to 48 of the jog's), so the
+  body crossing it seeked 18 frames in a tick, a hand 31 cm; and the controller's harder end of braking played a
+  jog stop's last step at four times its pace, 16 cm. Both waited for a stop whose last steps fell in those frames
+  (the entries between the strikes). **Seen:** gdstudio #1525, 2026-11-14 (the let-go probe over 40 phases).

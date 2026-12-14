@@ -216,10 +216,18 @@ ready), so fire held for three seconds measured 1302 B/s up for the pistol and 1
 shots a second (a command a tick and two pings, each with a 6-byte frame; 1286 with no block, 2006 if the block rode on
 every held tick, against a budget of 2000). Flag bits 11 to 14 are the weapon presses (reload, next, previous,
 the empty hands; gdstudio #887) and bit 15 is prone (#1012); no bit of the u16 is free, so byte 13 (always zero
-before) is a second flag byte: bit 0 is the melee press (#1254), its other bits are refused; byte 14 is the hotbar
-place used + 1 (#1386). `NetWire.VERSION` 8 (#1254; 7 is #1277's): that byte, a `MELEE` event (slot, seq) and the AI
-event's `MELEE` code ([melee](third-person/melee.md#melee)). `NetWire.VERSION` 9 (#1386): byte 14 and an 8-byte `USE`
-event ([item uses online](third-person/online-items.md#item-uses)). `NetWire.VERSION` 4 (#906): a shot
+before) is a second flag byte: bit 0 is the melee press (#1254), bits 1 and 2 the peek lean left and right (#1400),
+its other bits are refused; byte 14 is the hotbar place used + 1 (#1386). `NetWire.VERSION` 8 (#1254; 7 is #1277's):
+that byte, a `MELEE` event (slot, seq) and the AI event's `MELEE` code ([melee](third-person/melee.md#melee)).
+`NetWire.VERSION` 9 (#1386): byte 14 and an 8-byte `USE` event
+([item uses online](third-person/online-items.md#item-uses)). `NetWire.VERSION` 11 (#1400; 10 is named by open pull
+requests): the lean bits and a leaning player's entry byte ([the peek lean](third-person/peek.md#peek)).
+`NetWire.VERSION` 13 (#1420): a player entry's flag bit 7, `halt` ([puppets](third-person/online-client.md#puppets)).
+`NetWire.VERSION` 17 (#1453): a player entry's `state` byte carries `Character.State` in its low 4 bits (`STATE_MASK`)
+and `goal_step` (goal speed in fifteenths of sprint speed) in its top 4 bits. `NetWire.VERSION` 18 (#1452; 16 is
+kit #1435's): an AI row's speed byte is the speed the body is asked for, not the one it has; no byte more
+([the AI online](third-person/ai-online.md#replication)).
+`NetWire.VERSION` 4 (#906): a shot
 carries the weapon and the low 16 bits of its `seq`, a hit the health it left
 ([shots online](third-person/online-shots.md#template-shots)). `NetWire.VERSION` 5 (#1073): a TICK ends with a count
 and the rows of the moving props, and a world part's state may be 12 bytes
@@ -232,6 +240,20 @@ aiming player's entry ends with one signed byte, the aim's heading off the body
 seconds of a full AI snapshot of 120 characters every TICK is 252 KB. The burst fire mode
 (#1352) changed no packet: each of its shots is a `SHOT` event, and the shot block rides on each tick one can leave
 ([fire modes](third-person/fire-modes.md#modes)).
+
+`PlayerEntry`'s `u8` flags byte (`SnapshotCodec`) has **no free bits left** — all 8 bits are taken, so any new
+player-entry flag requires a second flag byte (as `CommandCodec` added byte 13):
+
+| Bit | Constant | Meaning |
+| ---: | --- | --- |
+| 0 | `F_CROUCH` | Crouched |
+| 1 | `F_AIM` | Aiming; appends `s8` aim heading off the body (#1277) |
+| 2 | `F_SPRINT` | Sprinting |
+| 3 | `F_AIR` | Airborne |
+| 4 | `F_RISING` | Moving upward in the air |
+| 5 | `F_DEAD` | Dead / ragdolled |
+| 6 | `F_PEEK` | Leaning; appends `s8` peek lean after aim heading if both are set (#1400) |
+| 7 | `F_HALT` | Asked for no move (`PlayerEntry.halt`, #1420) |
 
 A flood of commands sent as fast as a loop can is cut off after 444 packets (240 of burst, then 0.5 strike each to
 100); an honest client at 60 a second with two pings is never struck, and 3 s of stall (180 commands at once) passes.
@@ -284,7 +306,7 @@ WebSocket framing): a server walks N players and sends their state at 20 Hz to o
 | `send_bytes`, only the players that changed | 0.66 (33) | 2.10 (105) | 4.06 (203) | **1.14 (57)** | 0.18 (9) |
 
 - A player's state is 12 bytes as one entry (slot, position in centimetres `s16` x3, yaw `u16`, state, flags, pitch;
-  13 while aiming since #1277),
+  13 while aiming since #1277, one more while leaning since #1400),
   43 with five synchronized properties (Variant headers) and 23 packed in one property. A packet adds 6 bytes of
   header and 2 of WebSocket frame. `send_bytes` costs 3 bytes a packet over the payload: the peer layer is as cheap as a
   raw `WebSocketPeer`; the cost of the high-level API is the synchronizers.

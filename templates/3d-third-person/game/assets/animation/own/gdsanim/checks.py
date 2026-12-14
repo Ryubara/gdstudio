@@ -74,6 +74,10 @@ SPEED_CHANGE = 30.0
 ## second of clip (the budget's imported size is measured in Godot; this stops a clip that could never meet it).
 KEYS_KEPT = 0.40
 KB_A_SECOND = 16.0
+## Arms: the joints of an arm read by `check_arms`, each with its other side's; a clip that declares `arm_bounds`
+## (the jump's, read off the shipped gait) holds each one's fastest turn and its sharpest change of acceleration
+## under that bound (degrees a second, degrees a second cubed).
+ARM_PARTS = ("clavicle", "upperarm", "lowerarm", "hand")
 MAIN = audit_clips.MAIN
 
 
@@ -142,6 +146,17 @@ def _travel(built, count: int) -> tuple:
     return places, yaws
 
 
+def _carried(built) -> np.ndarray | None:
+    """The root's height over the floor on every frame of a clip the controller carries through the air
+    (`declared["carried"]`, a jump on the game's own arc), or None for a clip whose root stays on the floor."""
+    heights = built.clip.declared.get("carried")
+    if heights is None:
+        return None
+    heights = np.asarray(heights, dtype=float)
+    assert len(heights) == built.rotation.shape[0], f"{built.clip.name}: `carried` needs a height for every frame"
+    return heights
+
+
 def _in_world(points: np.ndarray, places: np.ndarray, yaws: np.ndarray) -> np.ndarray:
     """Points [frame, n, 3] of a clip in place, put back on the floor the root travels over."""
     out = np.empty_like(points)
@@ -195,13 +210,17 @@ def check_seam(built, played: dict) -> tuple:
 def check_floor(built, played: dict) -> tuple:
     """A planted sole's lowest vertex is within `SOLE_BAND` of the floor, and no vertex goes more than `UNDER`
     under it on any frame, on every body; with `declared["ceiling"]` (m; a crouched capsule's height) no vertex
-    is above that either."""
+    is above that either. A clip the controller carries through the air (`declared["carried"]`) is measured from
+    the floor the root has left: toes that point down under the root as a jump begins are over it."""
     numbers, failures = {}, []
+    carried = _carried(built)
     for name, body in played.items():
         rig = body.rig
         lowest, highest, off = math.inf, -math.inf, 0.0
         for start in range(0, body.world.shape[0], 16):
             heights = rig.skin(body.world[start : start + 16])[:, :, 1]
+            if carried is not None:
+                heights = heights + carried[start : start + 16, None]
             lowest, highest = min(lowest, float(heights.min())), max(highest, float(heights.max()))
         for s, _ in SIDES:
             floor = rig.sole[s]["floor"]
@@ -438,9 +457,10 @@ def _kick(body: Played, bone: str, f: int) -> float:
 
 
 def check_weight(built, played: dict) -> tuple:
-    """Standing, the centre of mass is over the feet; in the air it is on a free fall's arc; where the root
-    changes speed the body leans by the acceleration; a body that goes down with a foot on the floor drops no
-    faster than gravity."""
+    """Standing, the centre of mass is over the feet; in the air it is on a free fall's arc (in the clip's own
+    space, or, for a clip the controller carries, `declared["carried"]`, on the arc the controller flies: it keeps
+    one speed against the root); where the root changes speed the body leans by the acceleration; a body that
+    goes down with a foot on the floor drops no faster than gravity."""
     body = next(iter(played.values()))
     rig, world = body.rig, body.world
     count = world.shape[0]
@@ -461,6 +481,7 @@ def check_weight(built, played: dict) -> tuple:
             if margin < SUPPORT:
                 failures.append(f"weight: the centre of mass is {-margin * 1000:.1f} mm outside the feet")
     air = [f for f in range(count) if not down[f]]
+    carried = _carried(built) is not None
     runs, start = [], None
     for f in range(count + 1):
         flying = f < count and not down[f]
@@ -474,7 +495,9 @@ def check_weight(built, played: dict) -> tuple:
         if last - first < 3:
             continue
         t = np.arange(first, last + 1) / FPS
-        height = com[first : last + 1, 1] + 0.5 * weight.G * t * t
+        # A clip the controller carries is played on the game's own arc, which is a free fall's: the centre of
+        # mass is on one too when it moves at one speed in the clip's own space, the root's.
+        height = com[first : last + 1, 1] + (0.0 if carried else 0.5 * weight.G * t * t)
         line = np.polyfit(t, height, 1)
         off = max(off, float(np.abs(height - np.polyval(line, t)).max()))
     if air:
@@ -492,6 +515,19 @@ def check_weight(built, played: dict) -> tuple:
                     f"weight: the centre of mass drops at {fall:.2f} of gravity with a foot on the floor, over {FALL}"
                 )
     accel = np.gradient(speed) * FPS
+    side = np.zeros(count)
+    if np.ptp(yaws) > 1e-6:
+        # A root that turns (kit #1157): its acceleration in its own frame, along the way it faces and to its left,
+        # from the travel's place, not from the change of its speed, which is the same whichever way it goes.
+        accel, side = _turning_accel(places, yaws)
+    if np.abs(side).max() > 0.5 and built.clip.kind == "transition":
+        over = max(int(built.clip.declared.get("lean_over", 0)), 2)
+        off = {f: _lean_outside(rig, world, com, down[f], f, weight.lean_for(side[f]), 0) for f in range(1, count - 1) if down[f]}
+        worst = _over_a_step(off, count, over)
+        numbers["side_lean_off_deg"] = round(worst, 1)
+        limit = built.clip.declared.get("side_lean_limit", LEAN)
+        if worst > limit:
+            failures.append(f"weight: the lean into the turn is {worst:.1f} degrees from the acceleration's")
     if np.abs(accel).max() > 0.5 and built.clip.kind == "transition":
         worst = 0.0
         over = int(built.clip.declared.get("lean_over", 0))
@@ -530,9 +566,52 @@ def check_weight(built, played: dict) -> tuple:
     return {"weight": numbers}, failures
 
 
-def pose_gap(rig: Rig, world_a: np.ndarray, world_b: np.ndarray) -> tuple:
-    """The furthest any bone of one pose is from the same bone of another: metres, and degrees."""
-    bones = [rig.index[n] for n in rig.bones]
+def _turning_accel(places: np.ndarray, yaws: np.ndarray) -> tuple:
+    """The root's acceleration (m/s2) on each frame in its own frame: along the way it faces, and to its left."""
+    velocity = np.gradient(places[:, [0, 2]], axis=0) * FPS
+    world = np.gradient(velocity, axis=0) * FPS
+    r = np.radians(yaws)
+    ahead = world[:, 0] * np.sin(r) + world[:, 1] * np.cos(r)
+    left = world[:, 0] * np.cos(r) - world[:, 1] * np.sin(r)
+    return ahead, left
+
+
+def _lean_outside(rig: Rig, world: np.ndarray, com: np.ndarray, down: list, f: int, want: float, axis: int) -> float:
+    """How far (degrees) the lean `want` is outside the range a body can hold over the soles on the floor, about
+    the axis that tips the body forward (`axis` 2) or to its left (`axis` 0); 0 inside the range."""
+    leans = []
+    for s in down:
+        points = rig.sole_points(world[f : f + 1], s)
+        floor = rig.sole[s]["floor"]
+        for key in ("heel", "ball", "toe"):
+            at = points[key][0]
+            if key == "ball" or at[1] < floor + 0.015:
+                leans.append(math.degrees(math.atan2(com[f, axis] - at[axis], com[f, 1] - at[1])))
+    return want - max(leans) if want > max(leans) else min(want - min(leans), 0.0)
+
+
+def _over_a_step(off: dict, count: int, over: int) -> float:
+    """The worst of `off` averaged over `over` frames, where at least half of them have a number."""
+    worst = 0.0
+    for first in range(1, count - over):
+        frames = [f for f in range(first, first + over) if f in off]
+        if len(frames) >= max(over // 2, 2):
+            worst = max(worst, abs(float(np.mean([off[f] for f in frames]))))
+    return worst
+
+
+def _unkeyed_helpers(rig: Rig, built) -> set:
+    """The `ik_` targets a clip that names its bones leaves out (a stop's entry, gdstudio #1525): they stand at
+    rest in it, as in a library clip, and nothing in the game reads them."""
+    if built.clip.bones is None:
+        return set()
+    return {n for n in rig.bones if n.startswith("ik_") and n not in built.clip.bones}
+
+
+def pose_gap(rig: Rig, world_a: np.ndarray, world_b: np.ndarray, leave_out: set = frozenset()) -> tuple:
+    """The furthest any bone of one pose is from the same bone of another (but those in `leave_out`): metres, and
+    degrees."""
+    bones = [rig.index[n] for n in rig.bones if n not in leave_out]
     apart = float(np.linalg.norm(world_a[bones, :3, 3] - world_b[bones, :3, 3], axis=1).max())
     turn = max(maths.angle_between(world_a[i, :3, :3], world_b[i, :3, :3]) for i in bones)
     return apart, turn
@@ -551,7 +630,7 @@ def check_joins(built, played: dict) -> tuple:
         if end in joins:
             rotation, translation = joins[end]
             want = rig.world(rotation[None], translation[None])[0]
-            apart, turn = pose_gap(rig, body.world[frame_no], want)
+            apart, turn = pose_gap(rig, body.world[frame_no], want, _unkeyed_helpers(rig, built))
             numbers[end] = {"mm": round(apart * 1000, 2), "deg": round(turn, 2)}
             if apart > JOIN_PLACE or turn > JOIN_TURN:
                 failures.append(
@@ -668,6 +747,53 @@ def check_limits(built, played: dict) -> tuple:
     return {"limits": numbers}, failures
 
 
+def arm_numbers(rotation: np.ndarray, rig: Rig, loop: bool) -> dict:
+    """Each arm joint's fastest turn (degrees a second) and sharpest change of acceleration (degrees a second
+    cubed) over a clip's local rotations, `[frame, bone, 4]`, the two sides' larger: `{part: [speed, jerk]}`. A
+    loop is read round its seam; a clip that plays once from its first frame to its last."""
+    out = {}
+    for part in ARM_PARTS:
+        worst = [0.0, 0.0]
+        for s, _ in SIDES:
+            q = rotation[:, rig.index[f"{part}_{s}"]]
+            m = maths.matrix_of(q[:-1] if loop else q)
+            ahead = np.roll(m, -1, axis=0) if loop else m[1:]
+            here = m if loop else m[:-1]
+            speed = np.array([maths.rotation_vector(b @ a.T) for a, b in zip(here, ahead, strict=True)])
+            speed = np.degrees(speed) * FPS
+            if loop:
+                accel = (np.roll(speed, -1, axis=0) - speed) * FPS
+                jerk = (np.roll(accel, -1, axis=0) - accel) * FPS
+            else:
+                jerk = np.diff(speed, n=2, axis=0) * FPS * FPS
+            worst[0] = max(worst[0], float(np.linalg.norm(speed, axis=1).max()))
+            if len(jerk):
+                worst[1] = max(worst[1], float(np.linalg.norm(jerk, axis=1).max()))
+        out[part] = [round(worst[0], 1), round(worst[1], 0)]
+    return out
+
+
+def check_arms(built, played: dict) -> tuple:
+    """An arm that floats: no arm joint of a clip that declares `arm_bounds` turns faster, or changes its
+    acceleration more sharply, than the bound (`{part: [speed, jerk]}`), on the curve the file plays."""
+    bounds = built.clip.declared.get("arm_bounds")
+    if not bounds:
+        return {}, []
+    body = next(iter(played.values()))
+    numbers = arm_numbers(body.rotation, body.rig, built.clip.loop)
+    failures = []
+    for part, (speed, jerk) in numbers.items():
+        most_speed, most_jerk = bounds[part]
+        if speed > most_speed:
+            failures.append(f"arms: {part} turns {speed:.0f} degrees a second, over the {most_speed:.0f} of the bound")
+        if jerk > most_jerk:
+            failures.append(
+                f"arms: {part}'s acceleration changes {jerk:.0f} degrees a second cubed, over the {most_jerk:.0f} "
+                "of the bound"
+            )
+    return {"arms": numbers}, failures
+
+
 def cost_numbers(built) -> dict:
     """Bones moved, the share of their keys a half-degree reducer keeps, and the clip's key bytes a second."""
     reference = built.record["_rig"]
@@ -745,6 +871,7 @@ CHECKS = [
     check_travel,
     check_targets,
     check_limits,
+    check_arms,
     check_cost,
     check_reduction,
 ]

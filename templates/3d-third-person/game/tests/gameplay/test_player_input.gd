@@ -75,6 +75,32 @@ func test_the_stick_is_in_the_views_axes_with_forward_up() -> void:
 	assert_float(_stepped().move.x).is_equal(0.0)
 
 
+# Two opposing move keys: the one pressed last moves (gdstudio #1563); before, they cancelled out
+# and the body stopped with both held. Pressed on the same tick they still cancel.
+func test_of_two_opposing_keys_the_one_pressed_last_moves() -> void:
+	InputSim.key(KEY_W, true)
+	await InputSim.ticks(get_tree(), 3)
+	InputSim.key(KEY_S, true)
+	await InputSim.ticks(get_tree(), 3)
+	assert_vector(_stepped().move).is_equal(Vector2(0.0, -1.0))
+	InputSim.key(KEY_S, false)
+	await InputSim.ticks(get_tree(), 3)
+	assert_vector(_stepped().move).is_equal(Vector2(0.0, 1.0))
+	InputSim.key(KEY_D, true)
+	await InputSim.ticks(get_tree(), 3)
+	InputSim.key(KEY_A, true)
+	await InputSim.ticks(get_tree(), 3)
+	assert_vector(_stepped().move).is_equal_approx(
+		Vector2(-1.0, 1.0).normalized(), Vector2(0.001, 0.001)
+	)
+	InputSim.release_all()
+	await InputSim.ticks(get_tree(), 3)
+	InputSim.key(KEY_A, true)
+	InputSim.key(KEY_D, true)
+	await InputSim.ticks(get_tree(), 3)
+	assert_vector(_stepped().move).is_equal(Vector2.ZERO)
+
+
 func test_each_held_button_is_its_bit() -> void:
 	var held := {
 		&"sprint": KEY_SHIFT,
@@ -99,7 +125,7 @@ func test_each_held_button_is_its_bit() -> void:
 func test_a_press_is_in_exactly_one_command_however_long_it_is_held() -> void:
 	var presses := {&"jump_pressed": 0, &"interact_pressed": 0, &"ragdoll_pressed": 0}
 	InputSim.key(KEY_SPACE, true)
-	InputSim.key(KEY_E, true)
+	InputSim.key(KEY_F, true)
 	InputSim.key(KEY_Y, true)
 	for tick in 20:
 		await get_tree().physics_frame
@@ -119,7 +145,7 @@ func test_two_physics_ticks_in_one_frame_still_see_one_press() -> void:
 	_player.jumped.connect(func() -> void: jumps[0] += 1)
 	for tick in 8:
 		await get_tree().physics_frame
-	InputSim.key(KEY_E, true)
+	InputSim.key(KEY_F, true)
 	var presses := 0
 	var frames := Engine.get_process_frames()
 	for tick in 12:
@@ -129,7 +155,7 @@ func test_two_physics_ticks_in_one_frame_still_see_one_press() -> void:
 			presses += 1
 	frames = Engine.get_process_frames() - frames
 	Engine.physics_ticks_per_second = usual_rate
-	InputSim.key(KEY_E, false)
+	InputSim.key(KEY_F, false)
 	await InputSim.ticks(get_tree(), 4)
 	assert_int(presses).is_equal(1)
 	# The run did put more than one tick in a frame, or it proved nothing.
@@ -161,7 +187,7 @@ func test_input_off_asks_for_nothing_and_keeps_the_view_and_a_toggled_crouch() -
 	_player.input_enabled = false
 	InputSim.key(KEY_W, true)
 	InputSim.key(KEY_SHIFT, true)
-	InputSim.key(KEY_E, true)
+	InputSim.key(KEY_F, true)
 	InputSim.mouse_button(MOUSE_BUTTON_LEFT, true)
 	await InputSim.ticks(get_tree(), 6)
 	var command := _stepped()

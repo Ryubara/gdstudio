@@ -43,12 +43,22 @@ crouch (`crouch_hold_time`) with a press of crouch to get up; a jump or a sprint
   `ground speed / crawl_clip_speed` (0.618 m/s, the clip's stride), backwards when the body moves away from the way it
   faces (aiming and pulling back; without aim the body turns toward the push at `turn_speed` while the crawl plays).
   `prone/Crouch_To_Prone` and `prone/Prone_To_Crouch` play over the body for `enter_time` and `exit_time` (0.9 s and
-  1.0 s clips played in 0.5 and 0.7 s), from and to the crouch idle's first pose. The clips rest the body on the
+  1.0 s clips played in 0.5 and 0.7 s), from and to the crouch idle's first pose, at full weight from their first
+  frame (`ActionLayer.play_carried()`): the action's 0.1 s cross-fade would show the prone idle under the clip
+  first, so `MomentumBlend` carries the drawn pose into the clip instead (gdstudio #1568). The clip ends the same way
+  (gdstudio #1576): no fade-out, the momentum blend started again from its last drawn pose (`ActionLayer.tick()`,
+  `carried_key()`), and while the body machine still draws the state the clip began in (the prone idle, for the
+  frame or two after getting up's tick) the clip holds its last frame. Getting up with crouch let go goes on from the
+  crouch into `gds/Crouch_To_Stand` (`StanceAnimation`, `GaitSettings` > Stance changes, which also plays
+  `gds/Stand_To_Crouch` and `gds/Crouch_To_Stand` for a crouch and a stand at rest); a move asked for ends it on its
+  frame and the body goes on from there. The splay of the knees halfway through getting up (0.84 m apart) and the
+  depth of the crouch it ends in are the clips' (gdstudio #1580). The clips rest the body on the
   forearms and fists, so lying puts the weapon away (`ProneAnimation.stow_share`: its model hidden and the grip off)
-  until the body aims. A model whose body needs clips of its own gets them from `prone_libraries` (its scene file to a
-  library with the same clip names), swapped in when the model is set or replaced, in the game only. The share, the
-  pace, the weapon and the library swap are `ProneAnimation` (`gameplay/character/prone_animation.gd`), cosmetic and
-  never sent.
+  until the body aims; the rifle's hold, skeleton modifiers after the tree, eases off and back on by the same share
+  (`HoldStow`, gdstudio #1581), so no weapon's arms reach for a hidden gun. A model whose body needs clips of its own
+  gets them from `prone_libraries` (its scene file to a library with the same clip names), swapped in when the model is
+  set or replaced, in the game only. The share, the pace, the weapon and the library swap are `ProneAnimation`
+  (`gameplay/character/prone_animation.gd`), cosmetic and never sent.
 - **One clip file a body.** A clip that rests limbs on the floor fits one body's bone lengths and skin, so each of
   the template's bodies has the four clips solved on itself (kit #1293), and so has each Quaternius mannequin (kit
   #1090): `character_dressed.tscn` holds `prone_form_female.glb` as the library `prone` (the player, the friendlies
@@ -68,7 +78,11 @@ crouch (`crouch_hold_time`) with a press of crouch to get up; a jump or a sprint
   on `form_male`, swapped in by `CharacterAnimation.prone_reload_libraries` as the aim's are) on the same reload
   layer as the standing clip, from `spine_01` up and
   stretched to `reload_time`: `ProneAnimation.reload_clip()` picks the clip when the reload starts, so the standing
-  clip never plays on a lying body, and a weapon with none shows no clip lying down. The clip starts and ends on the
+  clip never plays on a lying body, and a weapon with none shows no clip lying down. A weapon whose clips stand the
+  trunk up (`WeaponDef.clips_upright`, the rifle's) plays no reload clip at all on a body lying past its clips
+  (`ProneAnimation.lies_past_clips`), so nothing lifts its stow share and the rifle stays put away for the whole
+  reload, its rounds going in at the end of `reload_time` (no charging handle pull lying down, gdstudio #1509).
+  The clip starts and ends on the
   prone aim's first pose and keeps the standing reload's shares for the left hand (off the pistol by 0.10, at the
   belt at 0.22, under the magazine from 0.40, pushing it in to 0.54, back on from 0.88), so `WeaponHold` and
   `SupportHandPlan` follow it unchanged, with the clip's own elbow (`support_keep_elbow`). The reload brings a
@@ -128,6 +142,14 @@ crouch (`crouch_hold_time`) with a press of crouch to get up; a jump or a sprint
   0 m up, the lens is `prone_aim_distance` 1.8 m behind it at `prone_aim_fov` 50 degrees, and the view sits
   `prone_aim_shoulder` 0.7 m to the side, from where the pistol shows beside the head. At the 12 degree look-up
   limit the lens is 0.28 m over the floor (`test_prone_aim.gd`).
+
+- **Approach:** End a whole-body clip the momentum blend carries as it began: no fade-out, the blend started again
+  from its last drawn pose, its last frame held until the next state is drawn. Hold the hand-off to a bound that
+  does not come from the code under test (getting up ends still on the crouch idle's first pose: 4 cm a tick), and
+  name the clip when what looks wrong is in its keys. **Watch out for:** getting up faded into the prone idle under
+  it, then rose to standing in six ticks (0.19 m a tick, 0.24 m with the rifle); the matrix held it to the same
+  code getting up to a crouch, which popped too, over 20 of its 42 ticks, so main passed. **Seen:** gdstudio #1576,
+  2026-11-17, found by the maintainer playing (`check_hand_off`; the splay gdstudio #1580, the rifle #1581).
 
 The defaults, from shipped third-person and squad games (the numbers are measured or published by players, not the
 studios; the template's run is 4.0 m/s and its walk 1.7):
@@ -212,7 +234,28 @@ of the stance is sent but the command's bit; the clips are cosmetic and played i
 - **Approach:** When a body gains a stance, expose its reads as read-only properties (`var prone: bool: get:`) rather
   than methods, and split a suite at 18 tests. **Watch out for:** gdlint's twenty public methods counts every
   `func`, so three small getters took `Character` from 18 to 21 and failed the hook. **Seen:** gdstudio #1012,
-  2026-11-10.
+  2026-11-10; #1578 (PR #1588), 11-17 (`test_move_key_matrix.gd` at twenty, so the new cases got
+  `test_sprint_speed_up.gd`).
+- **Approach:** Play a whole-body clip that a stance change starts on (lying down, getting up) at full weight from
+  its first frame and let the momentum blend take the jump from the drawn pose; hold its hand-off to the crouch's
+  per-tick bound over what the clip alone moves from a crouch at rest, and check that reference starts on the drawn
+  pose too. **Watch out for:** the body machine shows the prone idle the tick the stance changes, so the one-shot's
+  fade-in drew a running body lying for a frame (1.1 to 1.6 m in a tick), from a crouch at rest too, then lifted
+  it, while the momentum blend stood aside; the clip's own leg sweep moves a toe 0.33 m a tick, over the crouch's
+  bound, so the bound is on what the hand-off adds. **Seen:** gdstudio #1568, 2026-11-15
+  (`test_move_key_matrix.gd`'s action cases, `tools/capture/prone_entry_tour.tscn`).
+- **Approach:** Bound a weapon's stance change by another weapon's same change (the rifle's lie-down by the pistol's,
+  plus 0.04 m a tick), measured in `skeleton_updated`, and find which modifier jumps by turning them off one at a time
+  before trusting a cause. **Watch out for:** a reference made from the clip under test played alone held the jump it
+  should have caught; and the rifle's 0.48 m head jump halfway down, first blamed on the stow hiding the rifle, stayed
+  with the hiding turned off: it was the hold's stance, still on, whose chest turn read about the model's up axis
+  swung half a turn as the chest's front passed straight down. **Seen:** gdstudio #1581, 2026-11-17
+  (`test_rifle_stow_pose.gd`, `tools/capture/rifle_stow_tour.tscn`).
+- **Approach:** Film a stance change with `tools/capture/stance_tour.tscn` (each change from the side, then from the
+  game's camera, with `RESPONSETOUR` frame lines to cut by), and for a closer look at the legs crop the recorded
+  frames by name ([strips](../../../studio/capture.md#sheet)). **Watch out for:** the tour frames the whole body
+  from distances fixed in code (`responsive_tour.gd`: the side camera 7 m off at 50 degrees, the follow camera at
+  4.5 m), with no setting to come closer. **Seen:** gdstudio #1580 (PR #1590), 2026-11-17.
 
 ## Sliding {#slide}
 
@@ -274,7 +317,24 @@ its data files, and its cooldown and stop speeds come from a decompile, not from
 
 The tests are `tests/gameplay/test_slide.gd` (keys, commands, snapshots, a ramp, a low gap; 17 cases) and
 `test_slide_live.gd` (the pad, the touch layer, the clips and the camera in the game scene). The capture is
-`tools/capture/slide_tour.tscn` (`SLIDE_OFF=1` shows crouch at a sprint without the slide).
+`tools/capture/slide_tour.tscn` (`SLIDE_OFF=1` shows crouch at a sprint without the slide; `SLIDE_WEAPON=rifle` or
+`unarmed` and `SLIDE_BODY=male` change what slides). `test_slide_end_blend.gd` reads every drawn update of a slide
+into the crouch with each weapon on both bodies and fails on a joint that jumps (the slide's end into the crouch
+popped in one frame until kit #1439: [the momentum blend's late start](../animation-tree.md#gait-fitting)).
+
+**The exit into the run** (gdstudio #1577). The capsule stands in `drop_time` (0.12 s) and runs on from the first tick;
+only the drawn body rises. `CharacterAnimation.slide_exit_time` (0.85 s, 0 for the clip's own 0.5 s) stretches the
+exit clip, whose rise from lying to the run took about a quarter of a second at its own pace and read as a pop; a slide
+let go while the body was still dropping starts the exit where its pelvis is as high as the drawn one
+(`BodyMachine.seek_exit()`, past its lowest; within `EXIT_LYING`, 0.15 m, of the lowest it starts at its first frame),
+the momentum blend carries no speed into the exit and halves the difference in `GaitSettings.slide_exit_half_life`
+(0.12 s), and the rifle's grip and stance give the trunk back as the drawn body rises (`CharacterSlide.exit_lying`,
+eased over the exit's rise), not as the capsule stands. `test_slide_exit_blend.gd` lets go of crouch after 6, 12, 24
+and 48 ticks of a slide, running on and with every key let go, with the pistol and the rifle on both bodies, and holds
+the trunk's move a drawn update through the exit and its hand-off to the crouch's own hand-off from a jog (#1570's
+bound, 0.092 m female and 0.096 male, measured in the same run): 0.080 m at most, against 0.149 (a slide let go after
+six ticks dropped the trunk to the floor and lifted it again) and up to 0.229 with the rifle before. The capture is
+`tools/capture/pistol_run_tour.tscn`.
 
 What it costs (`tools/bench/player_step_bench.tscn`, which presses crouch at a sprint for 40 of every 240 ticks, so its
 bodies slide): 40 bodies stepped by commands took 30.2 and 32.3 µs a body a tick with the slide on and 32.7 and 30.1
@@ -299,3 +359,10 @@ here differs between the two.
   in the default hold mode for as long as the slide must last. **Watch out for:** on the map the spawn stands on a 1 m
   platform, so a slide north flew off its edge in half a second and ended; a test that tapped crouch ended its slide on
   the next tick. **Seen:** gdstudio #1011, 2026-11-10 (`test_slide_live.gd`).
+- **Approach:** Judge a hand-off by the trunk's move a drawn update and by how long the rise lasts, and start a clip
+  that plays from a pose (the exit from lying) where it meets the drawn body; read a bone's height in the skeleton's
+  space, through its parent's pose. **Watch out for:** the exit's own move a tick was at the crouch's bound, yet it rose
+  0.9 m in a quarter of a second and read as a pop; the pelvis track's `y` is in the root's axes (it ran from -0.01 to
+  -0.16 while the body stood up), so the first seek matched nothing; seeking from a body that lies landed in another
+  pose (0.12 m a tick), so the seek is only for a body still up. **Seen:** gdstudio #1577, 2026-11-17 (found by
+  playing; fix: `slide_exit_time`, `seek_exit()`, `slide_exit_half_life`, `exit_lying`).

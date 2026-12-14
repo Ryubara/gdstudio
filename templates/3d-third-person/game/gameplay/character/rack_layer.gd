@@ -154,6 +154,25 @@ func stop() -> void:
 		tree.set(_P_REQUEST, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 
 
+## Updates the rack clip node in place when the held weapon changes and aborts any active rack
+## (gdstudio #1607).
+func update_weapon(animation: CharacterAnimation) -> void:
+	_restore_reload()
+	var tree := animation.tree if animation != null else null
+	if _playing and tree != null and tree.tree_root != null:
+		tree.set(_P_REQUEST, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	_playing = false
+	_seen = false
+	_sounded = false
+	if _clip_node == null:
+		return
+	var hold := animation.held_definition()
+	var clip: StringName = (
+		hold.rack_clip if hold != null and hold.rack_clip != &"" else animation.idle_clip
+	)
+	_clip_node.animation = clip
+
+
 func _on_reload_started(seconds: float) -> void:
 	# A reload started over a rack (rounds left in the reserve after the last one) takes the body.
 	stop()

@@ -136,6 +136,42 @@
    "Grounded: the centre of mass 8 degrees off the upright over the reference's feet, both soles flat; the pelvis leans 4.0 degrees, the chest 9.6, the head 1.6, the ankles take what is left; the knees bend 6.8 and 17.1 degrees.",
    "Not done here: the lean over a gait's moving feet. The difference is made on the standing reference; over a gait the legs' share moves the feet, which the tree's foot placement holds (kit #1158). Limbs inside limbs on the four bodies: 0, 1.8, 0, 0 mm."
   ],
+  "jump_start": [
+   "Shipped as gds/Jump_Start (the recommendation): the rise's whole 12 frames; the legs finish their stretch by frame 2.5 with the toes pointed 50 and 44 degrees, the arms float up over all 12 (the left to 48 degrees forward, the right to 26), and the last pose is Jump_Rise's first.",
+   "The game gives a take-off no frame on the floor (the capsule leaves on the tick of the press at 6.25 m/s), so no variant crouches first: at 0.2 m a frame the feet would be 0.2 to 0.4 m under the capsule."
+  ],
+  "jump_start_run_l": [
+   "Shipped as gds/Jump_Start_Run_L: from the jog's left foot strike (its frame 0) at 4 m/s, 12 frames with a push of 6; the left leg sweeps down and back 6 cm past its line, the right knee is driven 5 cm up, the left arm pumps 4 degrees more.",
+   "Could not be done: one pose of the air for each leading leg. The rise leads with the right knee, so this take-off drives the knee through and the right-strike one holds the knee that is already ahead."
+  ],
+  "jump_start_run_r": [
+   "Shipped as gds/Jump_Start_Run_R: from the jog's right foot strike (its frame 10), 12 frames with a push of 6; the right leg, just landed ahead, is drawn up into the rise's leading knee and the left, already behind, trails.",
+   "Not a mirror of the left-strike take-off: both end on the one rise pose, so this one has no push through the struck leg (3 cm of drive and trail where the other has 5 and 6)."
+  ],
+  "jump_rise": [
+   "Shipped as gds/Jump_Rise: stretched, the left leg trailing 6 degrees behind with its knee at 14 and the right thigh 24 forward with its knee at 46, the arms 48 and 26 degrees forward and apart in height.",
+   "Before kit #1369 the left arm was 96 degrees up: the take-off swung it there in 6 frames and the game's 0.15 s blend into the fall brought it 84 back down, too fast. The limbs drift 2 to 4 degrees over a 1.2 s loop."
+  ],
+  "jump_apex": [
+   "Shipped as gds/Jump_Apex: gathered, the thighs 30 and 58 degrees forward and the knees at 70 and 96, the arms floated a little higher and wider than the rise's (52 and 24 forward, 32 and 44 out).",
+   "The first apex had its hands 14 mm apart in height, which the Godot test refused as a mirror pose; the left arm went from 48 to 60 degrees forward and the right from 22 to 14."
+  ],
+  "jump_fall": [
+   "Shipped as gds/Jump_Fall, where ual1/Jump played: the left foot's ball on the capsule's bottom with its heel 14 degrees up, the right foot 0.14 m ahead and 55 mm higher, the arms 44 and 18 forward and out at 36 and 48, within 10 degrees of the rise's.",
+   "Could not be done: legs as straight as a person's before a landing (about 20 degrees at the knee). With the weight where the capsule carries it and nothing under the capsule's bottom the knees are at 41 and 55."
+  ],
+  "land_soft": [
+   "Shipped as gds/Land_Soft, where the fixed ual1/Jump_Land played: the weight goes down 0.20 m in 3 frames and is back up by frame 15; control is handed back at frame 9 (0.3 s). The right foot lands 2 frames after the left, 0.17 m ahead, and is drawn back beside it over frames 11 to 17.",
+   "Could not be done: a landing that takes all of the fall's 7.3 m/s. The body keeps 4 m/s of it on its first frame and the capsule's stop takes the rest; at 7.3 the weight would go down 0.24 m in the first frame."
+  ],
+  "land_hard": [
+   "Shipped as gds/Land_Hard, for falls from 9 m/s: down 0.36 m in 5 frames, held 3, up over 15; control at frame 20 of 38. The trunk folds 52 degrees, the right arm is held out past the knee, the right foot lands 0.22 m ahead.",
+   "Tried: the right arm forward inside the knee (22 degrees out): the hand went 37 to 62 mm into the thigh on three bodies. A dip of 0.40 m bent the left ankle 56.4 degrees, over the 55 a person's goes."
+  ],
+  "land_to_jog": [
+   "Shipped as gds/Land_To_Jog (new: the library has none): 8 frames, the left foot down for 4 with the floor passing at 4 m/s, then the jog's own flight onto its right foot strike (the jog's frame 10) at the jog's speed.",
+   "Could not be done: a contact as long as the jog's own (6 frames). The fall's pose has its foot under the body, 0.25 m behind where a jog's lands, so the contact is joined 2 frames in."
+  ],
   "idle_to_walk": [
    "Shipped as the recommendation until a letter is picked. A body's own start: 35 and 32 frames (left, right) over 1.14 m; it gathers 7 to 10 frames, falls forward over the standing foot and is at the walk's speed as its second foot lands, on the walk's pose as that foot strikes. The right foot is free three frames sooner than the left: the idle stands on its left leg.",
    "Could not be done: the lean inside 5 degrees. It is 7.6 off over a step (declared 8): the push is 1.9 to 2.0 times what a fall over the feet gives, or the start would take a quarter second more."
@@ -159,6 +195,26 @@
   "sprint_stop": [
    "Shipped as the recommendation until a letter is picked. 67 frames over 4.82 m and six landings after the strike; the first three contacts are as short as the sprint's (4 to 5 frames), then the steps lengthen on the floor as the speed goes.",
    "Could not be done: the lean inside 5 degrees (15.0, declared 16). Tried: a brake step held 6 frames at 6 m/s: it covered more ground than two legs span and the pelvis went under the floor."
+  ],
+  "turn_in_place_90": [
+   "Shipped as the recommendation until a letter is picked. 46 and 44 frames (1.5 s): the head leads the hips by 3 frames and the chest by 1.5; the foot on the turn's side steps half the angle, the other all of it, then the first finishes: three steps, as people take (2.95 over 1.72 s for a 180, Khobkhun et al. 2021).",
+   "Could not be done: the game turns the body in 0.13 s, so the tree plays the clip by the angle turned and the head-first start is cut short in play (#1415). The thighs meet 4.6 mm on form_male in the right turn (limit 5)."
+  ],
+  "jog_turn_90": [
+   "Grounded cut: the hips turn a quarter early, the outside foot plants wide, 10 frames down.",
+   "The trunk is carried 14 degrees the old way over the plant, then the body goes."
+  ],
+  "turn_in_place_180": [
+   "Shipped as the recommendation until a letter is picked. 58 and 56 frames (1.9 s, the study's 1.72): the head, then the chest, then the hips; four steps, the turn's side foot first at 0.4 of the angle, the other at 0.6, then both to their idle places turned.",
+   "Could not be done: the three steps of the study (2.95, Khobkhun et al. 2021) put the trailing thigh into the standing one; four steps keep it to 4.8 mm on form_male (limit 5). The game turns in 0.13 s, so play skips most of it (#1415)."
+  ],
+  "jog_turn_180": [
+   "Grounded: hips side-on by the plant, the outside foot lands 0.45 m ahead, 16 frames down.",
+   "The trunk is carried 38 degrees the old way over the plant (side lean limit 34, declared), then turns."
+  ],
+  "sprint_turn_180": [
+   "Grounded: three braking steps, then an 18-frame plant; the speed falls from the first step.",
+   "Carried lean 44 degrees, the most the ankle allows (55 degree cone); lean limits 36, declared."
   ]
  },
  "overlap_walk": {
@@ -627,6 +683,14 @@
    0.15
   ]
  },
+ "jump_start": {},
+ "jump_start_run": {},
+ "jump_rise": {},
+ "jump_apex": {},
+ "jump_fall": {},
+ "land_soft": {},
+ "land_hard": {},
+ "land_to_jog": {},
  "idle_to_walk": {},
  "idle_to_jog": {},
  "idle_to_sprint": {},
