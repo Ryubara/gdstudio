@@ -98,9 +98,14 @@ def test_the_game_has_what_a_game_repository_has(real_game):
         ".claude/hooks/launch.py",
         ".claude/agents/godot-engineer.md",
         ".claude/gds-sync.json",
+        ".agents/hooks.json",
+        ".agents/hooks/launch.py",
+        ".agents/agents/godot-engineer.md",
         "game/addons/gds_ui/plugin.cfg",
         ".pre-commit-config.yaml",
         "AGENTS.md",
+        "CLAUDE.md",
+        "GEMINI.md",
         "README.md",
         "mkdocs.yml",
         "docs/index.md",
@@ -131,6 +136,9 @@ def test_the_game_starts_in_sync_with_the_kit_and_follows_the_layout_rules(real_
     assert layout.check(repo / "game") == []
     lock = json.loads((repo / sync.LOCK).read_text(encoding="utf-8"))
     assert ".claude/hooks/launch.py" in lock["files"]
+    assert ".agents/hooks.json" in lock["files"]
+    assert ".agents/hooks/launch.py" in lock["files"]
+    assert ".agents/agents/godot-engineer.md" in lock["files"]
 
 
 @pytest.mark.parametrize("command", ["validate", "render --check", "check-files"])

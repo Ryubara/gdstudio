@@ -1,15 +1,17 @@
 # Hooks
 
-Claude Code hooks are the rules enforced *while* an agent works, before anything reaches git or GitHub. Every event
-goes to one dispatcher, `.claude/hooks/dispatch.py`; a game runs the same one through its `.claude/hooks/launch.py`,
-which finds the kit by the workspace marker. Settings: `.claude/hooks/hooks.toml` (a game may override keys in
-`.claude/hooks.local.toml`).
+Claude Code and Antigravity hooks are the rules enforced *while* an agent works, before anything reaches git or GitHub.
+Every Claude Code event goes to `.claude/hooks/dispatch.py` (a game runs it through `.claude/hooks/launch.py`); every
+Antigravity event goes through `.agents/hooks.json` to `.agents/hooks/dispatch.py` (a game runs it through
+`.agents/hooks/launch.py`), which adapts Antigravity's camelCase protojson protocol to the same `.claude/hooks/guards/`
+package. Settings: `.claude/hooks/hooks.toml` (a game may override keys in `.claude/hooks.local.toml` or
+`.agents/hooks.local.toml`).
 
 ## What it refuses {#what-it-refuses}
 
 | Guard | Refuses | Instead |
 | --- | --- | --- |
-| Agents | `general-purpose`, or an Agent call with no type | a project agent (`.claude/agents/`) or a read-only helper |
+| Agents | `general-purpose`, `self`, or an Agent call with no type | a project agent (`.claude/agents/`, `.agents/agents/`) or a read-only helper |
 | Unpublished docs | an agent finishing, or a session stopping, while a branch of the kit's worktrees has commits and no pull request, or commits made after its pull request merged; an agent's report with a `Mistakes` section that names no section its kit branch updates; a task agent's report that names a pull request without a `Read:` line and a `Docs gaps:` line (held once) | push the branch and open its pull request; write the entry into its section; add the two lines ([below](#docs)) |
 | Agent stalls | a task agent (`godot-engineer`, `backend-engineer`, `blender-artist`, `level-designer`) finishing on a message that is not a report: no pull request link or number, no `Mistakes` section, no `Blocked:` line, and no background task running | do the announced step in the same turn, or end with the report or `Blocked: <why>` ([Agent stalls](hooks-issues.md#stall)) |
 | Idle issues | the **main session** (the coordinator) ending a turn while an issue in any repository of `workspace.toml` may start now (the window's "May start now", or blocked with a blocker that has closed) and has no agent; never a task agent | start each (`gds issue start`), or take it out of the line with a reason (`gds issue block <ref> --on <#N\|maintainer> --why "..." [--conflict <path>...]`) ([Idle issues](hooks-issues.md#idle)) |
@@ -346,8 +348,9 @@ cause is found, the rule and the log line are published in a kit pull request an
 Stop gate lists every other file in the queue folder. It applies to any session in the workspace; corrections that are
 not yours: say so and finish.
 
-Registered in `.claude/settings.json` and in the game template (`templates/game/.claude/settings.json`, which
-`gds sync` writes into each game): restart sessions to pick the hooks up.
+Registered in `.claude/settings.json` and `.agents/hooks.json`, and in the game template (`templates/game/.claude/` and
+`templates/game/.agents/`, which `gds sync` writes into each game): restart sessions to pick the hooks up. In
+Antigravity, `PreInvocation` at `invocationNum == 0` delivers the `UserPromptSubmit` reminder once per user turn.
 
 - **Approach:** Tie every maintainer correction to a docs change by hooks: a reminder on every prompt, the rules read at
   session and agent start, and a stop gate on corrections not yet published. **Watch out for:** learning from
