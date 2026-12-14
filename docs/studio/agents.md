@@ -29,12 +29,12 @@ A change to an agent's definition or to the docs it reads is measured, not assum
 are small tasks with numbers to meet that the agent runs before and after the change.
 
 - **Approach:** List every permitted native Antigravity tool explicitly under `tools:` in each
-  `.agents/agents/*.md` definition, keeping `reviewer.md` read-only and using exact live tool names
-  pinned in `python/tests/test_agents.py`. **Watch out for:** unlike Claude Code, omitting `tools:` in
-  Antigravity defaults a custom subagent to read-only tools without `run_command`, `edit_file` or
-  `write_file`, and a misspelled or unmapped tool name can hang the subagent. **Seen:** gdstudio PR
-  #1598, 2026-12-14 (fix: added explicit `tools:` lists to all four worker definitions and an allowlist
-  plus required-tools check in `test_agents.py`).
+  `.agents/agents/*.md` definition, keeping `reviewer.md` read-only and using only registered core
+  component names pinned in `python/tests/test_agents.py` (never lazy MCP meta-tools like
+  `call_mcp_tool`, `list_resources`, or `read_resource`). **Watch out for:** omitting `tools:`
+  defaults an Antigravity subagent to read-only, while listing lazy MCP meta-tools fails executor
+  startup with `unknown component: tool "<name>" not found in registry`. **Seen:** gdstudio PR #1598
+  and #1620, 2026-12-14 (added explicit `tools:` lists, then removed MCP meta-tool names).
 
 ## Structure reviews {#structure-reviews}
 
