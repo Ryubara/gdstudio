@@ -717,8 +717,28 @@ func _on_shot(_projectile: Projectile) -> void:
 
 func _on_definition_changed(_definition: WeaponDef) -> void:
 	_weapons.shots = 0
-	_rebuild()
+	_watch_hold()
+	_grip_of = null
+	var root := tree.tree_root as AnimationNodeBlendTree if tree != null else null
+	if (
+		not is_node_ready()
+		or root == null
+		or animation_player == null
+		or character == null
+		or _body.machine == null
+	):
+		_rebuild()
+		ShotLayer.stop(tree)
+		return
+	# Update only the weapon layer and prone aim in place so the locomotion state machine keeps its
+	# stride phase instead of restarting `GROUND` at t=0 mid-run (gdstudio #1607).
+	_weapons.update_weapon(self, root)
+	ProneAnimation.update_weapon(
+		_body.machine.get_node(PRONE) as AnimationNodeBlendTree, prone_idle_clip, held_definition()
+	)
+	_brace.build(self)
 	ShotLayer.stop(tree)
+	_weapons.stop_reload(tree)
 
 
 func _on_reload_started(seconds: float) -> void:

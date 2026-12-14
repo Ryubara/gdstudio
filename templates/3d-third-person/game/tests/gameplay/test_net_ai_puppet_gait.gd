@@ -19,7 +19,8 @@ const WALK_SHARE := 0.4
 ## Physics frames of each part, and the frames at its start left out of the steady checks (the
 ## start and the rows' delay).
 const PART_FRAMES := 70
-const STOP_FRAMES := 60
+## A sprint's stop slows the body over its clip's ground, 1.67 s (gdstudio #1415), plus row delay.
+const STOP_FRAMES := 130
 const SETTLE := 30
 ## The least mean turn of the puppet's largest-turning bone a frame, in degrees, while it moves:
 ## the stepped body's gait turns 10 to 19; one held in a stop clip's last frame 0.2.

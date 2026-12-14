@@ -213,7 +213,7 @@ func drive(body: Character, wish: Vector3, delta: float) -> bool:
 ## True when `body`'s step moves its reversals and pivots by their clips (the animation then plays
 ## only the ones this starts): it steps, the tuning has it on and its controller allows it.
 func follows(body: Character) -> bool:
-	return driven and body.tuning.turn_root_motion and _allowed(body)
+	return driven and body.tuning.turn_root_motion and body.tuning.run_turn_clips and _allowed(body)
 
 
 ## True when the lean tick (`CharacterLean`, an AI's walk) may take `body`'s step: no clip runs and
@@ -260,7 +260,12 @@ func load_step_state(kept: Array) -> void:
 # The clip the body asks for this tick, or `&""`.
 func _wanted(body: Character, wish: Vector3) -> StringName:
 	var tuning := body.tuning
-	if not tuning.turn_root_motion or wish.is_zero_approx() or not _allowed(body):
+	if (
+		not tuning.turn_root_motion
+		or not tuning.run_turn_clips
+		or wish.is_zero_approx()
+		or not _allowed(body)
+	):
 		return _NO_CLIP
 	if not body._grounded or body._action_lock > 0.0 or body.crouching or body.aiming:
 		return _NO_CLIP
@@ -304,7 +309,8 @@ func _begin(body: Character, picked: StringName) -> void:
 
 func _must_end(body: Character, wish: Vector3) -> bool:
 	return (
-		elapsed >= _release + body.tuning.turn_hand_back
+		not body.tuning.run_turn_clips
+		or elapsed >= _release + body.tuning.turn_hand_back
 		or elapsed >= (_curves[clip] as Curves).length
 		or wish.is_zero_approx()
 		or absf(rad_to_deg(angle_difference(_asked, atan2(wish.x, wish.z)))) >= WISH_CHANGE

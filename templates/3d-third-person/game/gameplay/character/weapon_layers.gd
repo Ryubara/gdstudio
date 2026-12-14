@@ -50,6 +50,7 @@ var shots := 0
 
 var _shoot_clip_node: AnimationNodeAnimation
 var _shot_added := false
+var _armed_paths: Array[NodePath] = []
 
 
 ## Adds the layer to `root` over the locomotion machine `machine` (by name), from the clips of the
@@ -76,6 +77,7 @@ func add_to(animation: CharacterAnimation, root: AnimationNodeBlendTree, machine
 	reload.filter_enabled = true
 	for path in held:
 		armed.set_filter_path(path, true)
+	_armed_paths = held
 	var free := TreeParts.bone_paths(player, hold.free_bones() if hold != null else [])
 	for path in upper:
 		aim.set_filter_path(path, not free.has(path))
@@ -119,6 +121,58 @@ func add_to(animation: CharacterAnimation, root: AnimationNodeBlendTree, machine
 	var racked := animation.rack.add_to(animation, root, RELOAD, upper, idle)
 	var blow := TreeParts.clip(_or_idle(MeleeLayer.first_clip(hold), idle))
 	animation.melee.add_to(animation, root, racked, upper, blow)
+
+
+## Updates the weapon layer's clips, bone filters and shot wiring in place when the held weapon
+## changes so the locomotion state machine keeps its stride phase (gdstudio #1607).
+func update_weapon(animation: CharacterAnimation, root: AnimationNodeBlendTree) -> void:
+	var hold := animation.held_definition()
+	var player := animation.animation_player
+	var idle := animation.idle_clip
+	var grip_bones: Array = hold.grip_bones if hold != null else []
+	var upper := TreeParts.bone_paths(player, [animation.upper_body_bone])
+	var hand_only := animation.carry == CharacterAnimation.Carry.HAND_ONLY
+	var held := TreeParts.bone_paths(player, grip_bones) if hand_only else upper
+	var armed := root.get_node(ARMED) as AnimationNodeBlend2
+	for path in _armed_paths:
+		armed.set_filter_path(path, false)
+	for path in held:
+		armed.set_filter_path(path, true)
+	_armed_paths = held
+	var free := TreeParts.bone_paths(player, hold.free_bones() if hold != null else [])
+	var aim := root.get_node(AIM) as AnimationNodeBlend2
+	var shoot := root.get_node(SHOOT) as AnimationNodeOneShot
+	for path in upper:
+		var kept := not free.has(path)
+		aim.set_filter_path(path, kept)
+		shoot.set_filter_path(path, kept)
+	(root.get_node(PISTOL_IDLE) as AnimationNodeAnimation).animation = _hold_clip_name(
+		hold, &"grip_clip", idle
+	)
+	var pose := root.get_node(AIM_POSE) as AnimationNodeBlendSpace1D
+	if pose != null and pose.get_blend_point_count() >= 3:
+		(pose.get_blend_point_node(0) as AnimationNodeAnimation).animation = _hold_clip_name(
+			hold, &"aim_down_clip", idle
+		)
+		(pose.get_blend_point_node(1) as AnimationNodeAnimation).animation = _hold_clip_name(
+			hold, &"aim_clip", idle
+		)
+		(pose.get_blend_point_node(2) as AnimationNodeAnimation).animation = _hold_clip_name(
+			hold, &"aim_up_clip", idle
+		)
+	var first_shot: StringName = &""
+	if hold != null and not hold.shoot_clips.is_empty():
+		first_shot = hold.shoot_clips[0]
+	var shot_clip := _or_idle(first_shot, idle)
+	if _shoot_clip_node != null:
+		_shoot_clip_node.animation = shot_clip
+	var added := hold != null and hold.shoot_additive and first_shot != &""
+	_shot_added = ShotLayer.rewire(root, shoot, SHOOT, SHOOT_SCALE, shot_clip, added, _shot_added)
+	(root.get_node(RELOAD_CLIP) as AnimationNodeAnimation).animation = _hold_clip_name(
+		hold, &"reload_clip", idle
+	)
+	animation.rack.update_weapon(animation)
+	animation.melee.update_weapon(animation)
 
 
 ## Sets the layer on `animation`'s tree for this frame, `delta` seconds after the last: held (or
@@ -222,8 +276,12 @@ func count_shot(hold: WeaponDef) -> void:
 # The clip node of the hold's `property` (`aim_clip`), or of the idle clip when the hold leaves it
 # empty (its layer then has no weight).
 func _hold_clip(hold: WeaponDef, property: StringName, idle: StringName) -> AnimationNodeAnimation:
+	return TreeParts.clip(_hold_clip_name(hold, property, idle))
+
+
+func _hold_clip_name(hold: WeaponDef, property: StringName, idle: StringName) -> StringName:
 	var clip: StringName = hold.get(property) if hold != null else &""
-	return TreeParts.clip(_or_idle(clip, idle))
+	return _or_idle(clip, idle)
 
 
 func _or_idle(clip: StringName, idle: StringName) -> StringName:

@@ -31,6 +31,10 @@ const HEAD := &"Head"
 ## the hold's `carry_lean_limit`, in seconds: about a stride, so the run's own rise and fall of the
 ## trunk through a stride stays and only its standing lean is taken off.
 const LEAN_SMOOTHING := 0.5
+## Faster decay when trunk lean drops well below the smoothed average (after a standing-start
+## burst), and the most `_lean` may lag above instantaneous lean, preventing upright overshoot.
+const LEAN_RELEASE_SMOOTHING := 0.12
+const MAX_LEAN_LAG := 0.026  # 1.5 degrees: keeps steady stride bob (~0.7 deg) untouched
 ## How far a spine bone under the chest may stand off its share of the hold's turn, in degrees,
 ## where the clip twists the spine unevenly (`_share_turn`, kit #1379): the clip's own spread about
 ## an even twist is kept, eased toward this bound (`tanh`), so the template's clips (spreads of 1
@@ -139,15 +143,17 @@ func _process_modification_with_delta(delta: float) -> void:
 		lying = CharacterSlide.lying(hold.character)
 		yaw = _chest_yaw(turned, lying)
 		axis = _chest_up(turned, lying)
-	# `left_chest_turn` on the left shoulder (a left peek lean, gdstudio #1435).
-	var turn_now := lerpf(hold.chest_turn, hold.left_chest_turn, hold.side)
+	# `left_chest_turn` on the left shoulder (a left peek lean, gdstudio #1435), plus the aimed
+	# horizontal offset when aiming off-forward (e.g. sliding: gdstudio #1610).
+	var aim_deg := rad_to_deg(hold.aim_yaw())
+	var turn_now := lerpf(hold.chest_turn, hold.left_chest_turn, hold.side) + aim_deg
 	var weight := _chest_weight()
 	var degrees := (turn_now - yaw) * weight
 	if _chain:
 		degrees = _share_turn(skeleton, axis, turn_now, weight, lying)
 	else:
 		_turn_spine(skeleton, Basis(axis, deg_to_rad(degrees / _bones.size())))
-	_turn_head(skeleton, top, degrees, axis)
+	_turn_head(skeleton, top, degrees - aim_deg * weight, axis)
 	_straighten_chest(skeleton, top)
 	_turn_back(skeleton, top)
 	_carry_upright(skeleton, top, delta)
@@ -359,7 +365,9 @@ func _turn_back(skeleton: Skeleton3D, top: int) -> void:
 		return
 	var across := (_posed[-1].basis.orthonormalized() * _rest_inverse) * Vector3.RIGHT
 	var yaw := rad_to_deg(atan2(-across.z, across.x))
-	var turn_now := lerpf(hold.chest_turn, hold.left_chest_turn, hold.side)
+	var turn_now := (
+		lerpf(hold.chest_turn, hold.left_chest_turn, hold.side) + rad_to_deg(hold.aim_yaw())
+	)
 	var degrees := (turn_now - yaw) * _chest_weight() * lean
 	_turn_spine(skeleton, Basis(Vector3.UP, deg_to_rad(degrees / _bones.size())))
 	_turn_head(skeleton, top, degrees, Vector3.UP)
@@ -422,8 +430,11 @@ func _carry_upright(skeleton: Skeleton3D, top: int, delta: float) -> void:
 	if not _leaning:
 		_lean = lean
 		_leaning = true
-	_lean = lerpf(_lean, lean, 1.0 - exp(-delta / LEAN_SMOOTHING))
-	var wanted := (_lean - deg_to_rad(hold.carry_lean_limit)) * share
+	var smoothing := LEAN_RELEASE_SMOOTHING if lean < _lean - MAX_LEAN_LAG else LEAN_SMOOTHING
+	_lean = lerpf(_lean, lean, 1.0 - exp(-delta / smoothing))
+	_lean = minf(_lean, lean + MAX_LEAN_LAG)
+	var limit := hold._carry.lean_limit(hold.carry_lean_limit, hold.sprint_carry_lean_limit)
+	var wanted := (_lean - deg_to_rad(limit)) * share
 	if wanted <= 0.0:
 		return
 	var head_local := skeleton.get_bone_pose(_head)

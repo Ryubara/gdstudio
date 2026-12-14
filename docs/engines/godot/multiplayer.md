@@ -223,8 +223,10 @@ that byte, a `MELEE` event (slot, seq) and the AI event's `MELEE` code ([melee](
 ([item uses online](third-person/online-items.md#item-uses)). `NetWire.VERSION` 11 (#1400; 10 is named by open pull
 requests): the lean bits and a leaning player's entry byte ([the peek lean](third-person/peek.md#peek)).
 `NetWire.VERSION` 13 (#1420): a player entry's flag bit 7, `halt` ([puppets](third-person/online-client.md#puppets)).
-`NetWire.VERSION` 18 (#1452; 16 is #1435's, 17 is named by an open pull request): an AI row's speed byte is the
-speed the body is asked for, not the one it has; no byte more ([the AI online](third-person/ai-online.md#replication)).
+`NetWire.VERSION` 17 (#1453): a player entry's `state` byte carries `Character.State` in its low 4 bits (`STATE_MASK`)
+and `goal_step` (goal speed in fifteenths of sprint speed) in its top 4 bits. `NetWire.VERSION` 18 (#1452; 16 is
+kit #1435's): an AI row's speed byte is the speed the body is asked for, not the one it has; no byte more
+([the AI online](third-person/ai-online.md#replication)).
 `NetWire.VERSION` 4 (#906): a shot
 carries the weapon and the low 16 bits of its `seq`, a hit the health it left
 ([shots online](third-person/online-shots.md#template-shots)). `NetWire.VERSION` 5 (#1073): a TICK ends with a count
@@ -238,6 +240,20 @@ aiming player's entry ends with one signed byte, the aim's heading off the body
 seconds of a full AI snapshot of 120 characters every TICK is 252 KB. The burst fire mode
 (#1352) changed no packet: each of its shots is a `SHOT` event, and the shot block rides on each tick one can leave
 ([fire modes](third-person/fire-modes.md#modes)).
+
+`PlayerEntry`'s `u8` flags byte (`SnapshotCodec`) has **no free bits left** — all 8 bits are taken, so any new
+player-entry flag requires a second flag byte (as `CommandCodec` added byte 13):
+
+| Bit | Constant | Meaning |
+| ---: | --- | --- |
+| 0 | `F_CROUCH` | Crouched |
+| 1 | `F_AIM` | Aiming; appends `s8` aim heading off the body (#1277) |
+| 2 | `F_SPRINT` | Sprinting |
+| 3 | `F_AIR` | Airborne |
+| 4 | `F_RISING` | Moving upward in the air |
+| 5 | `F_DEAD` | Dead / ragdolled |
+| 6 | `F_PEEK` | Leaning; appends `s8` peek lean after aim heading if both are set (#1400) |
+| 7 | `F_HALT` | Asked for no move (`PlayerEntry.halt`, #1420) |
 
 A flood of commands sent as fast as a loop can is cut off after 444 packets (240 of burst, then 0.5 strike each to
 100); an honest client at 60 a second with two pings is never struck, and 3 s of stall (180 commands at once) passes.

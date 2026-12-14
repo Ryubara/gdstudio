@@ -85,6 +85,11 @@ class Driver:
 	# Seconds the arm has left up after a shot, and how far the shot alone holds it up.
 	var _shot_hold := 0.0
 	var _shot_arm := 0.0
+	# The lean that holds the standing aim stance steady through an action or weapon switch so the
+	# pelvis does not shift off the lean before the trunk blends (gdstudio #1607).
+	var _peek: PeekLayer
+	var _peek_looked := false
+	var _kept_stance := 0.0
 
 	## How far the arm is up (the aim the brace and the aim pose follow): the character's aim
 	## amount (none while it is up only for a melee blow, `MeleeLayer.aim_of`), or the shot's own
@@ -154,10 +159,22 @@ class Driver:
 		var standing := 1.0 if animation.body_state() == CharacterAnimation.GROUND else 0.0
 		_share = move_toward(_share, standing, delta / maxf(animation.blend_time, 0.001))
 		var weight := aim * _share if animation.aim_brace else 0.0
-		stance.drive(animation.tree, aim, animation.aim_stance)
+		var hold := _peek_switch_hold(animation)
+		if hold <= 0.0:
+			_kept_stance = aim
+		stance.drive(animation.tree, lerpf(aim, _kept_stance, hold), animation.aim_stance)
 		if weight > 0.0 and not is_instance_valid(modifier):
 			_make(animation)
 		weigh(weight)
+
+	func _peek_switch_hold(animation: CharacterAnimation) -> float:
+		if not _peek_looked and animation.character != null:
+			_peek_looked = true
+			_peek = animation.character.get_node_or_null(^"PeekLayer") as PeekLayer
+		if _peek == null or not is_instance_valid(_peek):
+			return 0.0
+		var peek_hold := _peek.hold()
+		return _peek.hold_share() if peek_hold != null and peek_hold.stance_draw else 0.0
 
 	## The brace's weight; written only when it changes, since the setters make the skeleton
 	## work.

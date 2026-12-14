@@ -462,3 +462,9 @@ stock test's 10 mm.
   **Watch out for:** on main it reads 19.9 mm (19.7 after #1557), so almost any stance change meets the limit; a draft
   of #1557 that dropped the clip's spine spread read 20.1 and failed, which is why `SPINE_SPREAD` keeps a bounded
   share of it. **Seen:** gdstudio #1379 (PR #1557), 2026-11-14.
+- **Approach:** Apply `Character.aim_yaw` (less `CharacterModel.drawn_turn`, clamped by `Character.aim_limits`) to the
+  chest turn, weapon pivot and elbow poles whenever a `TwoHandHold` is raised (`HoldAim`), and test off-forward slide
+  aiming across every armed `WeaponDef` (`test_slide_aim_weapons.gd`). **Watch out for:** `AimOffsetModifier` skips
+  weapons that sit beside the rig instead of under a `BoneAttachment3D`, so two-handed weapons stayed pointed straight
+  along a slide (56 to 57 deg off at 55 deg aim) while the pistol tracked within 0.5 deg; apply the yaw turn after
+  `LeftShoulder.mirrored()` so a left peek lean does not invert it. **Seen:** gdstudio #1610, 2026-12-13.

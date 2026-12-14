@@ -69,12 +69,16 @@ func weigh(
 			share *= 1.0 - FreeHand.gone(freed)
 		elif kind == LEFT_FINGERS and freed > 0.0:
 			share *= 1.0 - FreeHand.relaxed(freed)
-		if not is_equal_approx(_influences[index], share):
-			modifier.influence = share
-			_influences[index] = share
-		if _actives[index] != int(share > 0.0):
-			modifier.active = share > 0.0
-			_actives[index] = int(share > 0.0)
+		var on := share > 0.0 and not is_zero_approx(share)
+		# Keep `influence = 1.0` when off so Godot 4.7.2's `Skeleton3D` never restores an earlier
+		# modifier's pose backup at a downstream `influence = 0.0` node (gdstudio #1607).
+		var target := share if on else 1.0
+		if not is_equal_approx(_influences[index], target):
+			modifier.influence = target
+			_influences[index] = target
+		if _actives[index] != int(on):
+			modifier.active = on
+			_actives[index] = int(on)
 
 
 ## Gives the right hand its trigger finger's way and the left hand its thumb's way, its opening

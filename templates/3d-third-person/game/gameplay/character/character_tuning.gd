@@ -29,6 +29,9 @@ extends Resource
 		emit_changed()
 ## How fast the character gets up to speed.
 @export_range(1.0, 80.0, 0.5, "suffix:m/s²") var acceleration := 28.0
+## How fast a sprinting character on its feet accelerates above `run_speed`, so `Jog -> Sprint`
+## has a readable drive ramp instead of snapping to top speed in a few ticks (0: `acceleration`).
+@export_range(0.0, 80.0, 0.5, "suffix:m/s²") var sprint_acceleration := 15.0
 ## How fast the character stops when the stick is let go.
 @export_range(1.0, 80.0, 0.5, "suffix:m/s²") var deceleration := 36.0
 ## A move stick pushed less than this share of the way walks instead of running.
@@ -186,6 +189,11 @@ extends Resource
 @export_range(0.0, 1.0, 0.01, "suffix:m/s") var stand_speed := 0.15
 
 @export_group("Turns")
+## Plays the running reversal and pivot clips (`Jog_Turn_90`, `Jog_Turn_180`, `Sprint_Turn_180`)
+## when a running body reverses or cuts off sharply (both Look and Root motion modes). Off: skips
+## running turn clips so the body stays in the ground locomotion blend at normal `turn_facing` pace
+## (standing turns on the spot, starts and stops stay on).
+@export var run_turn_clips := true
 ## How fast a body on its feet with the stick pushed sheds the part of its velocity that is not the
 ## way it is asked to go (gdstudio #1565): the brake of a reversal (the part going back) and the
 ## side slip of a cut (the part across), while the part along the wish speeds up by `acceleration`.
@@ -313,7 +321,13 @@ func steer_toward(
 	var along := flat.dot(way)
 	var across := flat - way * along
 	var brake := maxf(brake_deceleration, rate)
-	along = move_toward(along, goal.length(), (brake if along < 0.0 else rate) * delta)
+	var target := goal.length()
+	var along_rate := rate
+	if along < 0.0:
+		along_rate = brake
+	elif sprint_acceleration > 0.0 and target > run_speed and along >= run_speed and target > along:
+		along_rate = minf(rate, sprint_acceleration)
+	along = move_toward(along, target, along_rate * delta)
 	return way * along + across.move_toward(Vector3.ZERO, brake * delta)
 
 
