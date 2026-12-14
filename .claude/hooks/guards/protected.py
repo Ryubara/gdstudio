@@ -57,10 +57,22 @@ def check_edit(payload: dict[str, Any], config: dict[str, Any]) -> list[str]:
 
 # --- the session transcripts (docs/studio/hooks-hold.md#hold; merges.py reads the maintainer's approval there) ---
 
-# A transcript: a `.jsonl` file under a `.claude/projects/` folder (Edit and Write of one are refused by `[protect]`).
-_TRANSCRIPT = re.compile(r"\.claude[/\\]+projects[/\\].*\.jsonl", re.IGNORECASE)
-# An entry spelled as the maintainer's own: an origin of kind human. Built in pieces, so this file never holds it.
-_HUMAN_ORIGIN = re.compile(r"""["']?kind["']?\s*[:=]\s*\\?["']""" + "hu" + r"""man\\?["']""", re.IGNORECASE)
+# A transcript: a `.jsonl` under `.claude/projects/` or `transcript*.jsonl` under `.gemini/`
+# (Edit and Write of either are refused by `[protect]`).
+_TRANSCRIPT = re.compile(
+    r"(?:\.claude[/\\]+projects[/\\].*\.jsonl|\.gemini[/\\].*transcript[^/\\]*\.jsonl)",
+    re.IGNORECASE,
+)
+# An entry spelled as the maintainer's own: Claude Code's `kind: human` or Antigravity's `source: USER_EXPLICIT`.
+# Built in pieces, so this file never holds either literal.
+_HUMAN_ORIGIN = re.compile(
+    r"""["']?kind["']?\s*[:=]\s*\\?["']"""
+    + "hu"
+    + r"""man\\?["']|["']?source["']?\s*[:=]\s*\\?["']"""
+    + "USER_"
+    + r"""EXPLICIT\\?["']""",
+    re.IGNORECASE,
+)
 _READERS = {"cat", "type", "head", "tail", "less", "more", "grep", "rg", "findstr", "wc", "stat", "file", "ls", "dir"}
 _READERS |= {"get-content", "gc", "select-string", "sls", "test-path", "get-item", "gi", "get-childitem", "gci", "jq"}
 _WRITERS = {"tee", "set-content", "sc", "add-content", "ac", "out-file", "truncate", "dd", "rm", "del", "remove-item"}

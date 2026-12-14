@@ -28,16 +28,23 @@ stays out of `merge.required_checks`, so `pr-status` does not label it `S-ci-fai
   (`1. #N jump arms: ...`), a yes naming the item's label (up to three words before its first colon, dash, comma or
   full stop) approves N alone, and a line after a list marker (`1.`, `1)`) answers that item alone: the marker's digit
   names no number. An aside in parentheses with no refusal word is read on its own, so a question there does not refuse
-  the approval before it. There is no set wording to ask for. Only a `user`
-  entry whose `origin` kind is `human`, not `isMeta`, not a sidechain and not a tool result counts: a prompt tether
-  submits (origin kind `plugin`), agent reports and monitor events (`task-notification`), peers, hook output and tool
-  results do not. Pasted blocks (`<pasted_content>`), `>` lines, fenced code and quoted text are dropped first; a
-  question, a negation or a condition (if, once, after, until) does not approve. Each approval lifts once:
-  `scratch/hold-lifts.log` gets the pull request, the approving message's timestamp (never its text) and the session,
-  and a spent timestamp is refused. Name the number, not a branch. Task agents, the API, `gh label` and merges stay
-  refused. No session writes a transcript (`[protect]` for Edit and Write; a redirect, `tee`, `sed -i`, `Set-Content` or
-  a copy onto one) or spells an entry with a human origin in a shell line or new file text. Code:
-  `gds_tools/hold_approval.py`.
+  the approval before it. There is no set wording to ask for ("have my permission" counts as yes too). Only an entry
+  the maintainer typed in the coordinator's session counts: in Claude Code, a `user` entry whose `origin` kind is
+  `human`, not `isMeta`, not a sidechain and not a tool result (a prompt tether submits with origin kind `plugin`,
+  agent reports and monitor events with `task-notification`, peers, hook output and tool results do not); in
+  Antigravity, a `USER_INPUT` entry whose `source` is `USER_EXPLICIT` (timestamped by `created_at`), reading only the
+  text inside `<USER_REQUEST>...</USER_REQUEST>` (never `<ADDITIONAL_METADATA>`, `<SKILL>`, `<USER_SETTINGS_CHANGE>` or
+  `<SYSTEM_MESSAGE>`, falling back to sibling `transcript_full.jsonl` by `step_index` when `truncated_fields` names
+  `"content"`), answering the last `PLANNER_RESPONSE` entry whose `source` is `MODEL` with non-empty string `content`
+  (tool-call-only steps do not clear the last reply). Pasted blocks (`<pasted_content>`), `>` lines, fenced code and
+  quoted text are dropped first; a question, a negation or a condition (if, once, after, until) does not approve. Each
+  approval lifts once: `scratch/hold-lifts.log` gets the pull request, the approving message's timestamp (never its
+  text) and the session, and a spent timestamp is refused. Name the number, not a branch. Task agents and subagents
+  (including Antigravity `agentId`/`agentType`/`parentConversationId`/`isSubagent` forwarded by
+  `.agents/hooks/dispatch.py`), the API, `gh label` and merges stay refused. No session writes a Claude Code
+  (`.claude/projects/*.jsonl`) or Antigravity (`.gemini/**/transcript*.jsonl`) transcript (`[protect]` for Edit and
+  Write; a redirect, `tee`, `sed -i`, `Set-Content` or a copy onto one) or spells a human-typed entry in a shell line
+  or new file text. Code: `gds_tools/hold_approval.py`.
 - **While it waits**, its agent merges `main` only when the pull request is DIRTY at report time; the coordinator
   refreshes it right before it lands ([Landing](landing.md#landing): an agent merged `main` four times into a held
   pull request, each push restarting CI).
@@ -82,3 +89,10 @@ name would let any other label replace a failed run. `python/tests/test_hold.py`
   parentheses after an approval read as refusing it, and an approval of the "jump arms" by name was refused for
   naming no number; a topic or marked line saying no or wait still vetoes its pull request. **Seen:** gdstudio #1467
   on #1171, #1191 and #1369, 2026-11-12 and 2026-11-13 (fix: `_ASIDE`, `_MARKER` and `topic` in `hold_approval.py`).
+- **Approach:** When supporting a second harness's hook dispatcher, update both the transcript parser and the
+  transcript-write and spoofing guards in the same change: read only Antigravity's `USER_INPUT` + `USER_EXPLICIT`
+  `<USER_REQUEST>` body (falling back to sibling `transcript_full.jsonl` when `truncated_fields` names `"content"`)
+  and `PLANNER_RESPONSE` text, forward subagent IDs in `.agents/hooks/dispatch.py`, and guard
+  `.gemini/**/transcript*.jsonl` and explicit-user entry literals in `guards/protected.py`. **Watch out for:** passing
+  `transcriptPath` through the dispatcher without parsing Antigravity's schema denied every coordinator `S-hold` lift
+  after maintainer approval. **Seen:** gdstudio #1615, 2026-12-14 (after #1598).
