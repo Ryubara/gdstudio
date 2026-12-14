@@ -224,10 +224,10 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	# The bones live under the skeleton, not under this node: take them away with it, back to the
 	# pool when the character is being freed.
-	if what == NOTIFICATION_EXIT_TREE and _being_freed():
-		_release()
+	if what == NOTIFICATION_EXIT_TREE and RagdollRig.being_freed(self):
+		RagdollRig.release(self)
 	elif what == NOTIFICATION_PREDELETE:
-		_clear()
+		RagdollRig.clear(self)
 
 
 func _physics_process(delta: float) -> void:
@@ -287,7 +287,7 @@ func simulator() -> PhysicalBoneSimulator3D:
 ## Where the body of `bone` is in the animated pose now, world space; and the nearest bone above
 ## it with a body (empty for the pelvis).
 func animated_body(bone: StringName) -> Transform3D:
-	return _animated_body(model.skeleton(), bone)
+	return RagdollJoints.animated_body(model.skeleton(), _bones, bone)
 
 
 func parent_body(bone: StringName) -> StringName:
@@ -324,7 +324,9 @@ func start(velocity: Vector3 = Vector3.ZERO, viewer := Vector3.INF) -> bool:
 	_ensure_bones()
 	if _simulator == null:
 		return false
-	var clamped := _clamped_world()
+	var clamped := RagdollJoints.clamped_world(
+		model.skeleton() if model != null else null, _bones, _posed, joint_range
+	)
 	if _simulator.is_simulating_physics():
 		_simulator.physical_bones_stop_simulation()
 	if _braces.is_empty() and _braces.has_plan():
@@ -431,7 +433,7 @@ func _rebuild() -> void:
 # in the editor: `editor_preview`).
 func _ensure_bones() -> void:
 	if _simulator == null and is_node_ready() and not Engine.is_editor_hint():
-		if not _adopt():
+		if not RagdollRig.adopt(self):
 			_build()
 
 
@@ -446,7 +448,7 @@ func make_spare() -> bool:
 		return false
 	_build()
 	if pool.warmed:
-		return _release()
+		return RagdollRig.release(self)
 	# The first set of the game also goes limp for no time and is taken back once, so the engine's
 	# first-time work (the bodies' first simulation, a set's first move) is paid here, behind the
 	# level's loading, and not by the first death: 1.3 ms of a browser's 2.5 (gdstudio #1022).
@@ -455,86 +457,7 @@ func make_spare() -> bool:
 	_simulator.physical_bones_start_simulation()
 	_simulator.physical_bones_stop_simulation()
 	_simulator.active = false
-	return _release() and _adopt() and _release()
-
-
-# Takes a set from the pool onto this skeleton and joins it as `_build` does. False when the pool
-# has none (or the skeleton lacks the rig's bones).
-func _adopt() -> bool:
-	var skeleton := model.skeleton() if model != null else null
-	var pool := RagdollPool.instance(get_tree())
-	if pool == null or not _fits(skeleton):
-		return false
-	var spare := pool.take()
-	if spare == null or not is_instance_valid(spare.simulator):
-		return false
-	_clear()
-	_simulator = spare.simulator
-	_bones = spare.bones
-	var fitted := spare.fit != _set_key()
-	if not fitted:
-		_posed = spare.posed
-		_braces = spare.braces
-	_simulator.get_parent().remove_child(_simulator)
-	skeleton.add_child(_simulator)
-	_hold_braces()
-	if fitted:
-		for entry: Dictionary in BODIES:
-			_fit_bone(skeleton, _bones[entry.bone], entry)
-	_join(skeleton, fitted, true)
-	return true
-
-
-# Hands the bones to the pool: off the skeleton, out of the physics world, with nothing of this
-# character left on them (joints, exceptions, marks, the hit zones' tag). False, keeping them, when
-# there is no pool or it keeps no more.
-func _release() -> bool:
-	if _simulator == null or not is_instance_valid(_simulator) or Engine.is_editor_hint():
-		return false
-	var pool := RagdollPool.instance(get_tree()) if is_inside_tree() else RagdollPool._pool
-	if pool == null or not is_instance_valid(pool) or not pool.has_room():
-		return false
-	_count(false)
-	_simulator.tree_exiting.disconnect(_free_braces)
-	_simulator.tree_entered.disconnect(_brace_joints)
-	var spare := RagdollPool.Spare.new()
-	spare.simulator = _simulator
-	spare.bones = _bones
-	spare.posed = _posed
-	spare.braces = _braces
-	spare.fit = _set_key()
-	spare.detach(_ignored)
-	pool.park(spare)
-	_drawing = RagdollDrawing.drop(_drawing)
-	_simulator = null
-	_bones = {}
-	_posed = {}
-	_braces = RagdollBraces.new()
-	_limp = false
-	_blend = 0.0
-	return true
-
-
-# What a set's bodies, materials and extra joints were made for: the model's scene (a model made
-# in code fits no other) and every setting of the Body and Collision groups.
-func _set_key() -> int:
-	var rig := model.rig() if model != null else null
-	var path := rig.scene_file_path if rig != null else ""
-	if path.is_empty():
-		path = str(get_instance_id())
-	var joints := [thickness, joint_range, hinge_passes, cone_passes]
-	var materials := [mass, linear_damp, angular_damp, friction, bounce]
-	return [path, joints, materials, collision_layer, collision_mask].hash()
-
-
-# True when this node leaves the tree because it, or the character above it, is being freed.
-func _being_freed() -> bool:
-	var node: Node = self
-	while node != null:
-		if node.is_queued_for_deletion():
-			return true
-		node = node.get_parent()
-	return false
+	return RagdollRig.release(self) and RagdollRig.adopt(self) and RagdollRig.release(self)
 
 
 # True when `skeleton` has every bone `BODIES` names.
@@ -545,44 +468,15 @@ func _fits(skeleton: Skeleton3D) -> bool:
 	# through again.
 	if skeleton.get_instance_id() == _fitting:
 		return true
-	for entry: Dictionary in BODIES:
-		if skeleton.find_bone(entry.bone) < 0 or skeleton.find_bone(entry.from) < 0:
-			return false
+	if not RagdollJoints.fits(skeleton):
+		return false
 	_fitting = skeleton.get_instance_id()
 	return true
 
 
 # Takes the bones off the old skeleton (or this one) and makes them again on the model's skeleton.
 func _build() -> void:
-	var was_limp := _limp
-	# A change made while the body lies limp keeps it lying where it is.
-	var lying: Dictionary[StringName, Transform3D] = {}
-	if was_limp:
-		for bone_name: StringName in _bones:
-			lying[bone_name] = _bones[bone_name].global_transform
-	_clear()
-	var skeleton := model.skeleton() if model != null else null
-	if not _fits(skeleton):
-		return
-	_simulator = PhysicalBoneSimulator3D.new()
-	_simulator.name = SIMULATOR
-	_simulator.active = false
-	skeleton.add_child(_simulator)
-	_hold_braces()
-	for entry: Dictionary in BODIES:
-		var bone := PhysicalBone3D.new()
-		bone.name = String(entry.bone)
-		bone.bone_name = entry.bone
-		_fit_bone(skeleton, bone, entry)
-		_simulator.add_child(bone)
-		_bones[entry.bone] = bone
-	_join(skeleton, true, false)
-	if was_limp and not Engine.is_editor_hint():
-		start()
-		for bone_name: StringName in lying:
-			if _bones.has(bone_name):
-				_bones[bone_name].global_transform = lying[bone_name]
-				_bones[bone_name].reset_physics_interpolation()
+	RagdollRig.build(self)
 
 
 # The extra joints are server joints between the bones' bodies: they go before the bodies do (a
@@ -592,226 +486,37 @@ func _hold_braces() -> void:
 	_simulator.tree_entered.connect(_brace_joints)
 
 
-# Joins the bodies on `skeleton` (in the tree, with every bone fitted): each joint made with its
-# body at the joint's centre, then the materials, the exceptions and the extra joints. `fitted`
-# is false for a set made for this rig and these settings before (`_set_key`): its offsets and
-# materials are kept and `_posed` already holds where its bodies go. `excepted` is true for a set
-# from the pool: its bodies keep their exceptions (the server would list them twice).
-func _join(skeleton: Skeleton3D, fitted: bool, excepted: bool) -> void:
-	var rest_bodies: Dictionary[StringName, Transform3D] = {}
-	if fitted:
-		for entry: Dictionary in BODIES:
-			rest_bodies[entry.bone] = rest_body(entry.bone)
-	# The engine (4.7.2) sets a joint up when its type is set, from where the two bodies are then
-	# and the joint's offset; setting the offset later only moves the body back onto its bone. So:
-	# every offset first, then every body posed at its joint's centre (a cone's `centre`, the
-	# middle of a bend's ranges: a limit that is the same each way never wraps past half a turn,
-	# where the engine would read it as the other limit), then the types. The limits are then the
-	# measured ones, whatever the animation shows.
-	for entry: Dictionary in BODIES:
-		if fitted:
-			_bones[entry.bone].joint_offset = Transform3D(_joint_frame(entry), Vector3.ZERO)
-	var posed := _posed
-	for entry: Dictionary in BODIES:
-		if not fitted:
-			_bones[entry.bone].global_transform = skeleton.global_transform * posed[entry.bone]
-			continue
-		var place: Transform3D = rest_bodies[entry.bone]
-		var parent := _parent_body(skeleton, entry.bone)
-		if parent != &"":
-			# The engine puts the joint on the bone's own origin.
-			var pivot := Transform3D(Basis.IDENTITY, _bones[entry.bone].joint_offset.origin)
-			var centre := _centre(entry)
-			place = (
-				posed[parent]
-				* rest_bodies[parent].affine_inverse()
-				* rest_bodies[entry.bone]
-				* pivot
-				* Transform3D(centre, Vector3.ZERO)
-				* pivot.affine_inverse()
-			)
-		posed[entry.bone] = place
-		_bones[entry.bone].global_transform = skeleton.global_transform * place
-	for entry: Dictionary in BODIES:
-		_set_joint(_bones[entry.bone], entry)
-	if fitted:
-		_apply_materials()
-	if not excepted:
-		_except_parents()
-	if not fitted and _braces.has_plan():
-		# A set from the pool made for this rig: its extra joints again, from their plan.
-		_braces.remake()
-	else:
-		_brace_joints()
-	if not Engine.is_editor_hint():
-		_drawing = RagdollDrawing.place(_drawing, self)
-
-
 func _clear() -> void:
-	_free_braces()
-	_count(false)
-	_posed.clear()
-	# The sampled pose stays: the first death makes the bones and then reads it (a new skeleton
-	# starts the sampler again by itself).
-	if _simulator != null and is_instance_valid(_simulator):
-		if _simulator.is_inside_tree() and _simulator.is_simulating_physics():
-			_simulator.physical_bones_stop_simulation()
-		_simulator.get_parent().remove_child(_simulator)
-		_simulator.free()
-	_simulator = null
-	_bones.clear()
-	_limp = false
-	_blend = 0.0
+	RagdollRig.clear(self)
 
 
 ## Where the body of `bone_name` is in the rest pose, in the skeleton's space: its X axis along
 ## the bone (the twist axis of a cone joint), its Z axis on the bend axis (a hinge's axis), its
 ## middle halfway along its capsule.
 func rest_body(bone_name: StringName) -> Transform3D:
-	var entry := _entry(bone_name)
-	var skeleton := model.skeleton()
-	var head := skeleton.get_bone_global_rest(skeleton.find_bone(entry.from)).origin
-	var tail := _tail(skeleton, entry)
-	var along := (tail - head).normalized()
-	var side: Vector3 = entry.get("side", Vector3.UP if absf(along.y) < 0.7 else Vector3.RIGHT)
-	side = (side - along * side.dot(along)).normalized()
-	var basis := Basis(along, side.cross(along), side)
-	return Transform3D(basis, (head + tail) / 2.0)
-
-
-func _tail(skeleton: Skeleton3D, entry: Dictionary) -> Vector3:
-	if entry.to is float:
-		var rest := skeleton.get_bone_global_rest(skeleton.find_bone(entry.bone))
-		return rest.origin + rest.basis.y.normalized() * float(entry.to)
-	return skeleton.get_bone_global_rest(skeleton.find_bone(entry.to)).origin
-
-
-func _entry(bone_name: StringName) -> Dictionary:
-	for entry: Dictionary in BODIES:
-		if entry.bone == bone_name:
-			return entry
-	return {}
-
-
-# Fits `bone` to `skeleton`'s rest: where its body sits on the bone and its capsule.
-func _fit_bone(skeleton: Skeleton3D, bone: PhysicalBone3D, entry: Dictionary) -> void:
-	var rest_bone := skeleton.get_bone_global_rest(skeleton.find_bone(entry.bone))
-	var body_rest := rest_body(entry.bone)
-	bone.body_offset = rest_bone.affine_inverse() * body_rest
-	var length := (
-		(
-			_tail(skeleton, entry)
-			- skeleton.get_bone_global_rest(skeleton.find_bone(entry.from)).origin
-		)
-		. length()
-	)
-	var radius: float = entry.radius * thickness
-	var shape := bone.get_node_or_null(^"Shape") as CollisionShape3D
-	if shape == null:
-		shape = CollisionShape3D.new()
-		shape.name = "Shape"
-		shape.shape = CapsuleShape3D.new()
-		# A capsule stands on its Y axis; lay it along the body's X axis, the bone.
-		shape.basis = Basis(Vector3.BACK, -PI / 2.0)
-		bone.add_child(shape)
-	var capsule := shape.shape as CapsuleShape3D
-	capsule.radius = radius
-	capsule.height = maxf(length + radius, radius * 2.0 + 0.01)
-
-
-# The joint's frame in the body's: the body's own (X along the bone: a cone's twist axis), or for a
-# hinge, Z on its bend axis and X along the bone.
-func _joint_frame(entry: Dictionary) -> Basis:
-	if entry.joint != &"hinge":
-		return Basis.IDENTITY
-	return hinge_frame(entry.axis)
+	return RagdollJoints.rest_body(model.skeleton(), bone_name)
 
 
 ## The frame of a knee or an elbow in its body's frame: Z on `axis` (the bend, what a hinge turns
 ## about) and X along the bone (the body's X, made square to the axis), where its angle is zero.
 static func hinge_frame(axis: Vector3) -> Basis:
-	var bend := axis.normalized()
-	var along := (Vector3.RIGHT - bend * bend.dot(Vector3.RIGHT)).normalized()
-	return Basis(along, bend.cross(along), bend)
-
-
-func _set_joint(bone: PhysicalBone3D, entry: Dictionary) -> void:
-	match entry.joint:
-		&"cone":
-			bone.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
-			bone.set(&"joint_constraints/swing_span", minf(entry.swing * joint_range, 175.0))
-			bone.set(&"joint_constraints/twist_span", minf(entry.twist * joint_range, 175.0))
-		&"hinge":
-			# The joint is made at the middle of its range, so the limits are the same each way.
-			bone.joint_type = PhysicalBone3D.JOINT_TYPE_HINGE
-			var half := minf((entry.range.y - entry.range.x) / 2.0 * joint_range, 170.0)
-			bone.set(&"joint_constraints/angular_limit_enabled", true)
-			bone.set(&"joint_constraints/angular_limit_upper", half)
-			bone.set(&"joint_constraints/angular_limit_lower", -half)
-		_:
-			bone.joint_type = PhysicalBone3D.JOINT_TYPE_NONE
-
-
-# The turn from the rest pose (in the body's frame) at which a joint is made: a cone's `centre`,
-# or the middle of a hinge's range (turned about the hinge axis).
-func _centre(entry: Dictionary) -> Basis:
-	if entry.joint == &"cone":
-		return Basis.from_euler(_degrees(entry.centre))
-	if entry.joint != &"hinge":
-		return Basis.IDENTITY
-	var frame := _joint_frame(entry)
-	var middle: float = (entry.range.x + entry.range.y) / 2.0
-	return frame * Basis(Vector3.BACK, deg_to_rad(middle)) * frame.inverse()
+	return RagdollJoints.hinge_frame(axis)
 
 
 # The nearest bone above `bone` in the skeleton that has a body, or empty for the root.
 func _parent_body(skeleton: Skeleton3D, bone: StringName) -> StringName:
-	var index := skeleton.get_bone_parent(skeleton.find_bone(bone))
-	while index >= 0:
-		var found := StringName(skeleton.get_bone_name(index))
-		if _bones.has(found):
-			return found
-		index = skeleton.get_bone_parent(index)
-	return &""
-
-
-func _degrees(euler: Vector3) -> Vector3:
-	return euler * (PI / 180.0)
+	return RagdollJoints.parent_body(skeleton, _bones, bone)
 
 
 func _apply_materials() -> void:
-	if _bones.is_empty():
-		return
-	var total := 0.0
-	for entry: Dictionary in BODIES:
-		total += float(entry.share)
-	for entry: Dictionary in BODIES:
-		var bone: PhysicalBone3D = _bones[entry.bone]
-		bone.mass = maxf(mass * float(entry.share) / total, 0.05)
-		bone.linear_damp = linear_damp
-		bone.angular_damp = angular_damp
-		bone.friction = friction
-		bone.bounce = bounce
-		bone.collision_layer = collision_layer
-		bone.collision_mask = collision_mask
-		if not bone.is_simulating_physics():
-			# Out of the world until it simulates, as the engine leaves a bone that stopped: a bone
-			# never limp kept its layer, so shots and the aim ray met a living body's head (#876).
-			PhysicsServer3D.body_set_collision_layer(bone.get_rid(), 0)
-			PhysicsServer3D.body_set_collision_mask(bone.get_rid(), 0)
+	RagdollRig.apply_materials(self)
 
 
 # The extra joints (`hinge_passes`, `cone_passes`): Jolt's project-wide solver steps are too few
 # for a light limb under a falling trunk, so each joint is made again between the same bones
 # (`RagdollBraces`, docs/engines/godot/ragdoll.md#limits).
 func _brace_joints() -> void:
-	var skeleton := model.skeleton() if model != null else null
-	if skeleton == null or not _braces.is_empty() or _posed.is_empty():
-		return
-	var parents: Dictionary[StringName, StringName] = {}
-	for key: StringName in _bones:
-		parents[key] = _parent_body(skeleton, key)
-	_braces.build(_bones, _posed, parents, hinge_passes, cone_passes, joint_range)
+	RagdollRig.brace_joints(self)
 
 
 func _free_braces() -> void:
@@ -821,38 +526,14 @@ func _free_braces() -> void:
 ## How many hinges hold the elbows and knees now, the bones' own and the extra ones.
 func hinge_count() -> int:
 	_ensure_bones()
-	var own := 0
-	for entry: Dictionary in BODIES:
-		if entry.joint == &"hinge" and _bones.has(entry.bone):
-			own += 1
-	return own + _braces.hinges
+	return RagdollJoints.joint_count(_bones, &"hinge") + _braces.hinges
 
 
 ## How many cones hold the shoulders, hips, spine, neck, wrists and ankles now, the bones' own and
 ## the extra ones.
 func cone_count() -> int:
 	_ensure_bones()
-	var own := 0
-	for entry: Dictionary in BODIES:
-		if entry.joint == &"cone" and _bones.has(entry.bone):
-			own += 1
-	return own + _braces.cones
-
-
-# Godot 4.7.2 gives a `PhysicalBone3D` no exception for the bone it hangs from (godot PR 70945 is
-# open), and their capsules overlap at the joint: without this they push each other apart for ever.
-func _except_parents() -> void:
-	var skeleton := model.skeleton() if model != null else null
-	if skeleton == null:
-		return
-	for key: StringName in _bones:
-		var up := _parent_body(skeleton, key)
-		if up == &"":
-			continue
-		var below := _bones[key].get_rid()
-		var above := _bones[up].get_rid()
-		PhysicsServer3D.body_add_collision_exception(below, above)
-		PhysicsServer3D.body_add_collision_exception(above, below)
+	return RagdollJoints.joint_count(_bones, &"cone") + _braces.cones
 
 
 # --- the animated pose: its velocity and its place inside the limits ---
@@ -869,14 +550,6 @@ func _sample_pose() -> void:
 		_pose.sample(skeleton)
 
 
-func _animated_body(skeleton: Skeleton3D, key: StringName) -> Transform3D:
-	return (
-		skeleton.global_transform
-		* skeleton.get_bone_global_pose(skeleton.find_bone(key))
-		* _bones[key].body_offset
-	)
-
-
 # The velocity of the body: its motion in the pose over the last tick plus the character's
 # `velocity` (#1343); past 40 m/s the sample is a jump of the pose and the character's stays.
 func _give_pose_velocity(key: StringName, bone: PhysicalBone3D, velocity: Vector3) -> void:
@@ -888,55 +561,10 @@ func _give_pose_velocity(key: StringName, bone: PhysicalBone3D, velocity: Vector
 			bone.angular_velocity = moved[1] * carry_velocity
 
 
-# The animated pose with every joint turned inside its limits, as world transforms, chained from
-# the pelvis: what the bodies are put at when the character goes limp.
-func _clamped_world() -> Dictionary:
-	var skeleton := model.skeleton() if model != null else null
-	var placed := {}
-	if skeleton == null or _posed.is_empty():
-		return placed
-	for entry: Dictionary in BODIES:
-		var key: StringName = entry.bone
-		var animated := _animated_body(skeleton, key)
-		var parent := _parent_body(skeleton, key)
-		if parent == &"":
-			placed[key] = animated
-			continue
-		var parent_animated := _animated_body(skeleton, parent)
-		var creation: Transform3D = _posed[parent].affine_inverse() * _posed[key]
-		var frame := _joint_frame(entry)
-		# The turn from the pose the joint was made in, in the joint's frame.
-		var delta := creation.basis.inverse() * (parent_animated.affine_inverse() * animated).basis
-		var turn := inside_limits(entry, frame.inverse() * delta * frame)
-		var pivot := Transform3D(Basis.IDENTITY, _bones[key].joint_offset.origin)
-		var about := Transform3D(frame * turn * frame.inverse(), Vector3.ZERO)
-		var relative := creation * pivot * about * pivot.affine_inverse()
-		placed[key] = (placed[parent] as Transform3D) * relative
-	return placed
-
-
 ## `turn` (a turn from the pose a joint was made in, in its frame) held inside the joint's limits:
 ## a cone's swing and twist cut to their spans, a hinge's turn kept to its axis and its range.
 func inside_limits(entry: Dictionary, turn: Basis) -> Basis:
-	var q := turn.get_rotation_quaternion()
-	if q.w < 0.0:
-		q = -q
-	match entry.joint:
-		&"cone":
-			var twist := Quaternion(q.x, 0.0, 0.0, q.w)
-			twist = twist.normalized() if twist.length() > 0.0001 else Quaternion.IDENTITY
-			var swing := q * twist.inverse()
-			var twist_angle := 2.0 * atan2(twist.x, twist.w)
-			var most := deg_to_rad(entry.twist * joint_range)
-			twist_angle = clampf(twist_angle, -most, most)
-			var widest := deg_to_rad(entry.swing * joint_range)
-			if swing.get_angle() > widest:
-				swing = Quaternion(swing.get_axis(), widest)
-			return Basis(swing * Quaternion(Vector3.RIGHT, twist_angle))
-		&"hinge":
-			var half := deg_to_rad((entry.range.y - entry.range.x) / 2.0 * joint_range)
-			return Basis(Vector3.BACK, clampf(2.0 * atan2(q.z, q.w), -half, half))
-	return turn
+	return RagdollJoints.inside_limits(entry, turn, joint_range)
 
 
 # --- while limp ---

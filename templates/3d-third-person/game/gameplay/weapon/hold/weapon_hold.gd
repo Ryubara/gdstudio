@@ -767,12 +767,13 @@ static func _in(node: Node3D, root: Node3D) -> Transform3D:
 	return place
 
 
-# A modifier's weight; written only when it changes, since the setters make the skeleton work.
+# Writes only on change; sub-epsilon weights turn off at `influence = 1.0` (#1607).
 func _weigh(modifier: SkeletonModifier3D, weight: float) -> void:
-	if not is_equal_approx(modifier.influence, weight):
-		modifier.influence = weight
-	if modifier.active != (weight > 0.0):
-		modifier.active = weight > 0.0
+	var on := weight > 0.0 and not is_zero_approx(weight)
+	if not is_equal_approx(modifier.influence, weight if on else 1.0):
+		modifier.influence = weight if on else 1.0
+	if modifier.active != on:
+		modifier.active = on
 
 
 # Makes the modifiers on the model's skeleton, after freeing the ones made on the last model.

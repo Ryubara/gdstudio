@@ -248,3 +248,193 @@ func test_the_brake_sets_how_fast_a_reversal_sheds_its_speed() -> void:
 	# Three ticks after the press: 1.5 m/s against 4 m/s shed from -6.5.
 	assert_float(soft[2].along).is_equal_approx(-5.0, 0.2)
 	assert_float(hard[2].along).is_equal_approx(-2.5, 0.2)
+
+
+# Runs `gait` forward then reverses (`W` -> `S`), stepping one tick per engine frame so
+# `skeleton_updated` records every drawn body bone after modifiers (matching `MoveResponse`).
+func _reversal_pose_steps(gait: String, turn_clips: bool) -> Dictionary:
+	await _matrix._settle()
+	_player.teleport(Vector3.ZERO, PI)
+	_matrix.camera.rotation = Vector3.ZERO
+	_tuning.run_turn_clips = turn_clips
+	var skeleton := _matrix.animation.model.skeleton()
+	var model := _matrix.animation.model
+	var measured := PackedInt32Array()
+	var names := PackedStringArray()
+	for bone in skeleton.get_bone_count():
+		var bone_name := skeleton.get_bone_name(bone)
+		var lower := bone_name.to_lower()
+		if MomentumBlend.SKIPPED.any(func(part: String) -> bool: return lower.contains(part)):
+			continue
+		measured.append(bone)
+		names.append(bone_name)
+	var drawn := {"poses": PackedVector3Array()}
+	var on_drawn := func() -> void:
+		var next := PackedVector3Array()
+		next.resize(measured.size())
+		var to_model := model.global_transform.affine_inverse() * skeleton.global_transform
+		for index in measured.size():
+			next[index] = to_model * skeleton.get_bone_global_pose(measured[index]).origin
+		drawn.poses = next
+	skeleton.skeleton_updated.connect(on_drawn)
+	var held: Key = MoveKeyMatrix.GAIT_KEYS[gait]
+	if held != KEY_NONE:
+		InputSim.key(held, true)
+	var transitions := _matrix.animation.gait.transitions
+	var step_seconds := 1.0 / RATE
+	var prev := PackedVector3Array()
+	var steady_peak := 0.0
+	var turn_peak := 0.0
+	var turn_peak_bone := ""
+	var turn_peak_tick := -1
+	var turn_kinds: Array[int] = []
+	var max_offset := 0.0
+	var end_left := 180.0
+	_matrix._hold("W")
+	for tick in 70:
+		_player.step(_matrix.input.sample(), step_seconds)
+		_matrix.animation.advance(step_seconds)
+		await get_tree().physics_frame
+		var now: PackedVector3Array = drawn.poses
+		if tick >= 50 and prev.size() == now.size() and not now.is_empty():
+			for index in now.size():
+				steady_peak = maxf(steady_peak, now[index].distance_to(prev[index]))
+		prev = now
+	_matrix._hold("S")
+	for tick in 60:
+		_player.step(_matrix.input.sample(), step_seconds)
+		_matrix.animation.advance(step_seconds)
+		await get_tree().physics_frame
+		var now: PackedVector3Array = drawn.poses
+		if prev.size() == now.size() and not now.is_empty():
+			for index in now.size():
+				var moved := now[index].distance_to(prev[index])
+				if moved > turn_peak:
+					turn_peak = moved
+					turn_peak_bone = names[index]
+					turn_peak_tick = tick
+		prev = now
+		if transitions.kind != GaitTransitions.Kind.NONE and not turn_kinds.has(transitions.kind):
+			turn_kinds.append(transitions.kind)
+		max_offset = maxf(max_offset, rad_to_deg(absf(transitions.look.offset)))
+		var wish := _player._wish_direction().normalized()
+		var facing_drawn := _player.facing + transitions.look.offset
+		end_left = rad_to_deg(absf(angle_difference(facing_drawn, atan2(wish.x, wish.z))))
+	_matrix._hold("")
+	if held != KEY_NONE:
+		InputSim.key(held, false)
+	if skeleton.skeleton_updated.is_connected(on_drawn):
+		skeleton.skeleton_updated.disconnect(on_drawn)
+	return {
+		"steady_peak": steady_peak,
+		"turn_peak": turn_peak,
+		"turn_peak_bone": turn_peak_bone,
+		"turn_peak_tick": turn_peak_tick,
+		"kinds": turn_kinds,
+		"max_offset": max_offset,
+		"end_left": end_left,
+	}
+
+
+func test_run_turn_clips_default_plays_reversals_and_pivots() -> void:
+	assert_bool(_tuning.run_turn_clips).is_true()
+	assert_int(_look(await _reversal("jog"), GaitTransitions.Kind.REVERSAL).ticks).is_greater(0)
+	assert_int(_look(await _reversal("sprint"), GaitTransitions.Kind.REVERSAL).ticks).is_greater(0)
+	assert_int(_look(await _cut(115.0), GaitTransitions.Kind.PIVOT).ticks).is_greater(0)
+
+
+func test_disabling_run_turn_clips_skips_running_turns_smoothly_and_is_live() -> void:
+	# Disabled live on a running player: jog/sprint 180 reversals and jog 115 pivot play neither
+	# reversal/pivot clips nor a false standing start at the zero-velocity crossing, with zero
+	# `TurnLook` offset and smooth drawn turning with no pose snaps.
+	_tuning.run_turn_clips = false
+	for gait: String in ["jog", "sprint"]:
+		var samples := await _reversal(gait)
+		for sample: Dictionary in samples:
+			assert_int(int(sample.kind)).is_equal(GaitTransitions.Kind.NONE)
+			assert_float(sample.apart).is_equal_approx(0.0, 0.01)
+		var near := _ticks_to(samples, 1.0)
+		assert_int(near).is_between(12, 40)
+		var pose := await _reversal_pose_steps(gait, false)
+		assert_array(pose.kinds).is_empty()
+		assert_float(pose.max_offset).is_equal_approx(0.0, 0.01)
+		assert_float(pose.end_left).is_less(5.0)
+		var bound: float = (
+			pose.steady_peak * MoveResponse.POSE_JUMP_SHARE + MoveResponse.POSE_JUMP_PLUS
+		)
+		print(
+			(
+				(
+					"RUN_TURN_OFF | %s | steady %.3f m | reversal %.3f m (%s t+%d, bound %.3f m)"
+					% [
+						gait,
+						pose.steady_peak,
+						pose.turn_peak,
+						pose.turn_peak_bone,
+						pose.turn_peak_tick,
+						bound
+					]
+				)
+				+ " | near %d ticks (%.2f s) | end %.1f deg" % [near, near / RATE, pose.end_left]
+			)
+		)
+		assert_float(pose.turn_peak).is_less_equal(bound)
+	var pivot := await _cut(115.0)
+	for sample: Dictionary in pivot:
+		assert_int(int(sample.kind)).is_equal(GaitTransitions.Kind.NONE)
+	# Standing starts and stops still work when `run_turn_clips` is false.
+	await _matrix._settle()
+	_player.teleport(Vector3.ZERO, PI)
+	_matrix._hold("W")
+	var saw_start := false
+	for tick in 30:
+		if tick % 6 == 0:
+			await get_tree().physics_frame
+		_player.step(_matrix.input.sample(), 1.0 / RATE)
+		_matrix.animation.advance(1.0 / RATE)
+		if _matrix.animation.gait.transitions.kind == GaitTransitions.Kind.START:
+			saw_start = true
+	_matrix._hold("")
+	var saw_stop := false
+	for tick in 40:
+		if tick % 6 == 0:
+			await get_tree().physics_frame
+		_player.step(_matrix.input.sample(), 1.0 / RATE)
+		_matrix.animation.advance(1.0 / RATE)
+		if _matrix.animation.gait.transitions.kind == GaitTransitions.Kind.STOP:
+			saw_stop = true
+	assert_bool(saw_start).is_true()
+	assert_bool(saw_stop).is_true()
+	# Live re-enable brings reversal clips back on the very next reversal, and disabling mid-turn
+	# cancels the active reversal clip on that tick.
+	_tuning.run_turn_clips = true
+	assert_int(_look(await _reversal("sprint"), GaitTransitions.Kind.REVERSAL).ticks).is_greater(0)
+	await _matrix._settle()
+	_player.teleport(Vector3.ZERO, PI)
+	InputSim.key(KEY_SHIFT, true)
+	_matrix._hold("W")
+	for tick in 70:
+		if tick % 6 == 0:
+			await get_tree().physics_frame
+		_player.step(_matrix.input.sample(), 1.0 / RATE)
+		_matrix.animation.advance(1.0 / RATE)
+	_matrix._hold("S")
+	for tick in 5:
+		_player.step(_matrix.input.sample(), 1.0 / RATE)
+		_matrix.animation.advance(1.0 / RATE)
+	assert_int(_matrix.animation.gait.transitions.kind).is_equal(GaitTransitions.Kind.REVERSAL)
+	_tuning.run_turn_clips = false
+	_player.step(_matrix.input.sample(), 1.0 / RATE)
+	_matrix.animation.advance(1.0 / RATE)
+	assert_int(_matrix.animation.gait.transitions.kind).is_equal(GaitTransitions.Kind.NONE)
+	_matrix._hold("")
+	InputSim.key(KEY_SHIFT, false)
+	# Also gates opt-in `turn_root_motion` mode so disabling `run_turn_clips` works in both modes.
+	_tuning.turn_root_motion = true
+	_tuning.run_turn_clips = false
+	var root_off := await _reversal("jog")
+	assert_bool(_player.turn_motion.is_active()).is_false()
+	for sample: Dictionary in root_off:
+		assert_int(int(sample.kind)).is_equal(GaitTransitions.Kind.NONE)
+	_tuning.turn_root_motion = false
+	_tuning.run_turn_clips = true

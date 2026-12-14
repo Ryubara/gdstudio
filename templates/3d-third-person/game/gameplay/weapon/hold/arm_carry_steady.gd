@@ -29,10 +29,8 @@ var _count := -1
 # True until the next frame it draws after it was off (made, or weighed to nothing): the carry
 # starts again from the clip's arm. Not counted in frames: a throttled character draws every few.
 var _fresh := true
-# Blend weight in [0, 1], applied in code rather than through `SkeletonModifier3D.influence`:
-# changing `influence` from 0 to a fractional value in Godot 4.7 dropped the next modifier's
-# (`HoldGrip`'s) `swing_out` on `upperarm_r` for one update (a 7.6-8.1 cm inward hand snap on
-# every start from rest, PR #1572).
+# Blend weight applied inside `_process_modification_with_delta` while keeping `influence = 1.0` so
+# Godot 4.7.2's `Skeleton3D` never caches/restores stale arm poses (gdstudio #1607).
 var _weight := 0.0
 
 
@@ -69,11 +67,14 @@ func keep_before(grip: Node) -> void:
 
 
 ## Sets the weight (0 off), written only when it changes, since the setters make the skeleton work.
+## Keeps `influence = 1.0` and blends inside `_process_modification_with_delta`, switching off for
+## sub-epsilon weights so Godot 4.7.2's `Skeleton3D` never restores stale pose backups (#1607).
 func weigh(weight: float) -> void:
-	_weight = clampf(weight, 0.0, 1.0)
-	if active != (_weight > 0.0):
-		active = _weight > 0.0
-	if _weight <= 0.0:
+	var on := weight > 0.0 and not is_zero_approx(weight)
+	_weight = clampf(weight, 0.0, 1.0) if on else 0.0
+	if active != on:
+		active = on
+	if not on:
 		_fresh = true
 
 
@@ -114,7 +115,7 @@ func _process_modification_with_delta(delta: float) -> void:
 		var drawn := _swing[slot]
 		if drawn.length() > 1e-6:
 			carry = Quaternion(drawn.normalized(), drawn.length()) * carry
-		skeleton.set_bone_pose_rotation(bone, clip.slerp(carry, keep))
+		skeleton.set_bone_pose_rotation(bone, clip.slerp(carry, keep) if keep < 1.0 else carry)
 
 
 func _find(skeleton: Skeleton3D) -> void:

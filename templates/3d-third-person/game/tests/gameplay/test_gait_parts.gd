@@ -98,6 +98,8 @@ func test_the_gait_settings_defaults_are_pinned() -> void:
 		&"lean_clips": fresh.lean_clips,
 		&"lean_full_at": 20.0,
 		&"lean_time": 0.12,
+		&"sprint_lean": 14.0,
+		&"start_lean_scale": 0.25,
 		&"jump_choices": true,
 		&"run_takeoff_left": CharacterClips.JUMP_START_RUN_L,
 		&"run_takeoff_right": CharacterClips.JUMP_START_RUN_R,
@@ -315,9 +317,11 @@ func test_the_lean_is_built_only_with_its_poses_and_follows_the_acceleration() -
 	_animation.set_throttled(true)
 	var leans: Array[float] = []  # A lambda keeps a copy of a float; an array is shared.
 	var each := func(_tick: int) -> void: leans.append(_animation.gait.lean.amount.y)
+	# With start transitions off (no start clip already pitching forward), full acceleration lean
+	# drives the start (28 m/s² on the tuning, full lean at 20, through the 0.12 s lag).
+	_settings.transitions = false
+	_animation.gait_settings = _settings
 	await _steps(_walk(1.0), 10, each)
-	# Setting off (28 m/s² on the tuning, full lean at 20), the body leans forward as it speeds up
-	# for a few ticks, through the lean's lag of 0.12 s.
 	assert_float(leans.max()).is_greater(0.3)
 	var forward: float = _animation.tree.get(&"parameters/LeanForward/add_amount")
 	assert_float(forward).is_greater(0.0)

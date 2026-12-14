@@ -305,6 +305,12 @@ other style files stay in the repository, so a game picks another vision by rebu
   in and out included, before asking for review. **Watch out for:** the pistol whip leaned the head and trunk back
   for a few frames around each blow, between the frames the agent had sampled, and the maintainer's review found it.
   **Seen:** gdstudio #1254 (PR #1315), 2026-11-11 ([melee](../../engines/godot/third-person/melee.md#melee)).
+- **Approach:** When filming a direction clip (strafe or backpedal) from the game's camera before the tree plays it,
+  move the review actor along the clip's `locomotion.json` heading and speed in a temporary capture script (or extend
+  `own_clips_review.gd` to travel along a heading), rather than filming it standing still. **Watch out for:**
+  `own_clips_review.tscn`'s `OWN_PLAYER` mode turns the tree off and plays the clip in place only, so a moving
+  direction clip plays on a treadmill without showing foot travel over the ground. **Seen:** gdstudio #1159 (PR
+  #1374), 2026-11-12.
 
 ## How a chosen clip replaces the library's {#replacing}
 

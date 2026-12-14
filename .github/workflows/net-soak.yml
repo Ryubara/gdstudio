@@ -52,6 +52,7 @@ jobs:
           GIT_COMMITTER_EMAIL: template-check@example.invalid
         run: uv run --project repos/gdstudio/python --frozen gds new game template-check --template 3d-third-person --local --workspace .
       - name: Import the project
+        timeout-minutes: 10
         run: |
           set -o pipefail
           godot=$(uv run --project repos/gdstudio/python --frozen gds tool path godot)

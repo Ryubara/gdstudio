@@ -125,6 +125,9 @@ var _let_go_speed := 0.0
 var _let_go_phase := 0.0
 # `Character.goal_speed` this frame, read once in `step()` (a read costs about half a microsecond).
 var _goal := 0.0
+# Whether a running reversal was skipped (`CharacterTuning.run_turn_clips` false) so crossing zero
+# speed mid-reversal does not trigger a standing `START` clip.
+var _skip_start := false
 # The state the body machine was last asked for (`route()`): where it goes from this state when
 # it finds itself left there.
 var _asked: StringName = CharacterAnimation.GROUND
@@ -194,6 +197,7 @@ func step(
 	_speed_now = animation.character.ground_speed()
 	_count_standing()
 	_count_let_go(animation, blend, delta)
+	_update_skip_start(animation.character)
 	if _began_by_step(animation, playback) or _went_on(animation, blend, playback, delta):
 		_draw_turn(animation, delta)
 		return
@@ -265,6 +269,20 @@ func _count_standing() -> void:
 		_since_standing += 1
 
 
+# Clears `_skip_start` once the body stops asking to move or has accelerated past the reversal.
+func _update_skip_start(body: Character) -> void:
+	if not _skip_start or settings == null:
+		return
+	if _goal <= settings.standing_speed:
+		_skip_start = false
+		return
+	if _speed_now >= settings.standing_speed and _since_standing > START_GRACE:
+		var wish := body.move_goal.direction(body)
+		var moving := Vector3(body.velocity.x, 0.0, body.velocity.z)
+		if moving.dot(wish) > 0.0:
+			_skip_start = false
+
+
 # Notes the moment the move asked for goes to zero, and counts the seconds since: the stop waits
 # `STOP_GRACE` for the body to be asked to move again (one tree read, on the frame it goes).
 func _count_let_go(animation: CharacterAnimation, blend: GaitBlend, delta: float) -> void:
@@ -295,7 +313,7 @@ func _pick_standing(animation: CharacterAnimation, blend: GaitBlend) -> Dictiona
 	var goal := _goal
 	var picked := {}
 	# An aimed walk faces the view and strafes; a start faces the way it moves, so none plays.
-	if goal > settings.standing_speed and not body.aiming:
+	if goal > settings.standing_speed and not body.aiming and not _skip_start:
 		var wish := body.move_goal.direction(body)
 		var forward := Vector3.BACK.rotated(Vector3.UP, body.facing)
 		var gait := blend.main_point(CharacterAnimation.GROUND, goal)
@@ -344,10 +362,13 @@ func _pick_moving(animation: CharacterAnimation, blend: GaitBlend) -> Dictionary
 	var tuning := body.tuning
 	var least := minf(tuning.look_reversal_angle, tuning.look_pivot_angle)
 	if (
-		least > 180.0
+		not tuning.run_turn_clips
+		or least > 180.0
 		or moving.dot(wish) > cos(deg_to_rad(least)) * wish.length() + _NEAR
 		or body.turn_motion.follows(body)
 	):
+		if not tuning.run_turn_clips and moving.dot(wish) < 0.0:
+			_skip_start = true
 		return _none
 	var angle := rad_to_deg(moving.angle_to(wish))
 	if angle < tuning.look_reversal_angle and angle < tuning.look_pivot_angle:
@@ -443,11 +464,17 @@ func _go_on(
 		return
 	var goal := _goal
 	var standing := settings.standing_speed
+	var turn_disabled := (
+		(kind == Kind.REVERSAL or kind == Kind.PIVOT) and not body.tuning.run_turn_clips
+	)
+	if turn_disabled:
+		_skip_start = true
 	var cancelled := (
 		(kind == Kind.START and goal <= standing)
 		or (kind == Kind.STOP and goal > standing)
 		or (kind == Kind.TURN and goal > standing)
 		or ((kind == Kind.REVERSAL or kind == Kind.PIVOT) and goal <= standing)
+		or turn_disabled
 		or (kind == Kind.START and _wish_moved(body, _WISH_CHANGE_COS))
 		or ((kind == Kind.REVERSAL or kind == Kind.PIVOT) and _wish_moved(body, _cut_cos()))
 		or _acted(animation)
@@ -678,6 +705,7 @@ func _hand_over(
 
 ## Ends what plays, without a hand-over (the tree is built again, the body died).
 func stop() -> void:
+	_skip_start = false
 	_end()
 
 

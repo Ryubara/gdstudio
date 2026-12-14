@@ -36,6 +36,9 @@ const SKIPPED: Array[String] = [
 
 ## Frames after a change of key on which the blend starts again from the pose last shown.
 const SETTLE_FRAMES := 3
+## Share of sustained sprint spine pitch taken back out of the head so the runner looks ahead.
+const SPRINT_HEAD_COUNTER := 0.6
+const _SPINE_BONES: Array[StringName] = [&"spine_01", &"spine_02", &"spine_03"]
 
 ## The node whose body state it follows (`CharacterGait.pose_key()`).
 var animation: CharacterAnimation
@@ -58,6 +61,8 @@ var _j0 := PackedVector3Array()
 var _pelvis := -1
 var _pelvis_x0 := Vector3.ZERO
 var _pelvis_j0 := Vector3.ZERO
+var _spine := PackedInt32Array()
+var _head := -1
 var _t := 0.0
 var _blending := false
 var _settle := 0
@@ -95,6 +100,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if _count != skeleton.get_bone_count():
 		_forget()
 		_follow(skeleton)
+	_apply_sprint_lean(skeleton)
 	var pose := animation.gait.pose_key(animation)
 	var key := Vector3i(pose.x, pose.y, animation.actions.carried_key())
 	if key != _key and _seen >= 2:
@@ -188,6 +194,39 @@ func _follow(skeleton: Skeleton3D) -> void:
 	_last.resize(_followed.size())
 	_before.resize(_followed.size())
 	_pelvis = skeleton.find_bone(&"pelvis")
+	_spine.clear()
+	for bone_name in _SPINE_BONES:
+		var found := skeleton.find_bone(bone_name)
+		if found >= 0:
+			_spine.append(found)
+	_head = skeleton.find_bone(&"Head")
+
+
+# Adds `GaitLean.sprint_pitch` across the spine in skeleton space (legs untouched so feet hold the
+# floor) and counter-pitches the head so the gaze stays forward.
+func _apply_sprint_lean(skeleton: Skeleton3D) -> void:
+	var pitch := animation.gait.lean.sprint_pitch
+	if pitch <= 1e-4 or _spine.is_empty():
+		return
+	var step := Basis(Vector3.RIGHT, pitch / _spine.size())
+	var parent_bone := skeleton.get_bone_parent(_spine[0])
+	var above := (
+		HandPoseModifier.global_pose(skeleton, parent_bone) if parent_bone >= 0 else Transform3D()
+	)
+	for bone in _spine:
+		var pose := above * skeleton.get_bone_pose(bone)
+		var turned := Transform3D(step * pose.basis, pose.origin)
+		skeleton.set_bone_pose(bone, above.affine_inverse() * turned)
+		above = turned
+	if _head >= 0:
+		var neck := skeleton.get_bone_parent(_head)
+		var neck_pose := (
+			HandPoseModifier.global_pose(skeleton, neck) if neck >= 0 else Transform3D()
+		)
+		var head_pose := neck_pose * skeleton.get_bone_pose(_head)
+		var counter := Basis(Vector3.RIGHT, -pitch * SPRINT_HEAD_COUNTER)
+		var head_turned := Transform3D(counter * head_pose.basis, head_pose.origin)
+		skeleton.set_bone_pose(_head, neck_pose.affine_inverse() * head_turned)
 
 
 func _forget() -> void:
