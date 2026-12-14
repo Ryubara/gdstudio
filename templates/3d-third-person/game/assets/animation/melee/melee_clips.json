@@ -123,11 +123,11 @@
         "join_mm": {
           "first": [
             0.0,
-            "lowerarm_r"
+            null
           ],
           "last": [
             0.0,
-            "lowerarm_r"
+            null
           ]
         },
         "straightest_arm": [
@@ -277,11 +277,11 @@
         "join_mm": {
           "first": [
             0.0,
-            "lowerarm_r"
+            null
           ],
           "last": [
             0.0,
-            "lowerarm_r"
+            null
           ]
         },
         "straightest_arm": [
@@ -431,11 +431,11 @@
         "join_mm": {
           "first": [
             0.0,
-            "lowerarm_r"
+            null
           ],
           "last": [
             0.0,
-            "lowerarm_r"
+            null
           ]
         },
         "straightest_arm": [
@@ -585,11 +585,11 @@
         "join_mm": {
           "first": [
             0.0,
-            "foot_r"
+            null
           ],
           "last": [
             0.0,
-            "foot_r"
+            null
           ]
         },
         "straightest_arm": [
@@ -707,11 +707,11 @@
         "join_mm": {
           "first": [
             0.0,
-            "foot_r"
+            null
           ],
           "last": [
             0.0,
-            "foot_r"
+            null
           ]
         },
         "straightest_arm": [
@@ -829,11 +829,11 @@
         "join_mm": {
           "first": [
             0.0,
-            "foot_r"
+            null
           ],
           "last": [
             0.0,
-            "foot_r"
+            null
           ]
         },
         "straightest_arm": [

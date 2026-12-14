@@ -1505,11 +1505,9 @@ def check(rig, clip, action, shown):
     for frame, label in ((0, "first"), (clip.frames, "last")):
         scene.frame_set(frame)
         now = joints_of(arm, watched)
-        worst = max(watched, key=lambda n: (now[n] - clip.base[n].translation).length)
-        join[label] = [
-            round((now[worst] - clip.base[worst].translation).length * 1000.0, 2),
-            worst,
-        ]
+        worst = max(watched, key=lambda n: round((now[n] - clip.base[n].translation).length * 1000.0, 2))
+        mm = round((now[worst] - clip.base[worst].translation).length * 1000.0, 2)
+        join[label] = [mm, worst if mm else None]
         if join[label][0] > JOIN_LIMIT:
             problems.append(f"the {label} pose is {join[label][0]} mm from {clip.joins} at {worst}")
     report["join_mm"] = join
