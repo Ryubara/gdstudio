@@ -226,3 +226,8 @@ SHA-256 strings. `KNOWN` in the runner names a build that cannot make its files 
   set, the test asserts the file is still stale, so it fails once the rebuild lands and the exception goes with it.
   **Watch out for:** a skipped or loosened check outlives the rebuild unseen, and a strict one fails on `main` until the
   build can run. **Seen:** gdstudio #1491 (PR #1518), 2026-11-14 (`test_rifle_melee.gd`).
+- **Approach:** When a build writes a rounded worst-value `[value, name]` pair into a checked JSON report, key `max()`
+  on the rounded number and write `null` for the name when it rounds to `0.0`. **Watch out for:** picking the worst
+  joint on raw floats breaks ties on ~1e-7 m float noise between Windows and Linux when every joint rounds to `0.0 mm`,
+  so Linux `blender-clips` fails `clip_check.py` on a string mismatch (`'lowerarm_r'` vs `'foot_r'`) even though the
+  `.glb` files match within 6e-7. **Seen:** gdstudio PR #1497, 2026-12-14 (`build_melee.py`'s `join_mm`).
