@@ -189,6 +189,11 @@ extends Resource
 @export_range(0.0, 1.0, 0.01, "suffix:m/s") var stand_speed := 0.15
 
 @export_group("Turns")
+## Plays the running reversal and pivot clips (`Jog_Turn_90`, `Jog_Turn_180`, `Sprint_Turn_180`)
+## when a running body reverses or cuts off sharply (both Look and Root motion modes). Off: skips
+## running turn clips so the body stays in the ground locomotion blend at normal `turn_facing` pace
+## (standing turns on the spot, starts and stops stay on).
+@export var run_turn_clips := true
 ## How fast a body on its feet with the stick pushed sheds the part of its velocity that is not the
 ## way it is asked to go (gdstudio #1565): the brake of a reversal (the part going back) and the
 ## side slip of a cut (the part across), while the part along the wish speeds up by `acceleration`.
