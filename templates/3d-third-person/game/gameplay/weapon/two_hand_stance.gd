@@ -143,15 +143,17 @@ func _process_modification_with_delta(delta: float) -> void:
 		lying = CharacterSlide.lying(hold.character)
 		yaw = _chest_yaw(turned, lying)
 		axis = _chest_up(turned, lying)
-	# `left_chest_turn` on the left shoulder (a left peek lean, gdstudio #1435).
-	var turn_now := lerpf(hold.chest_turn, hold.left_chest_turn, hold.side)
+	# `left_chest_turn` on the left shoulder (a left peek lean, gdstudio #1435), plus the aimed
+	# horizontal offset when aiming off-forward (e.g. sliding: gdstudio #1610).
+	var aim_deg := rad_to_deg(hold.aim_yaw())
+	var turn_now := lerpf(hold.chest_turn, hold.left_chest_turn, hold.side) + aim_deg
 	var weight := _chest_weight()
 	var degrees := (turn_now - yaw) * weight
 	if _chain:
 		degrees = _share_turn(skeleton, axis, turn_now, weight, lying)
 	else:
 		_turn_spine(skeleton, Basis(axis, deg_to_rad(degrees / _bones.size())))
-	_turn_head(skeleton, top, degrees, axis)
+	_turn_head(skeleton, top, degrees - aim_deg * weight, axis)
 	_straighten_chest(skeleton, top)
 	_turn_back(skeleton, top)
 	_carry_upright(skeleton, top, delta)
@@ -363,7 +365,9 @@ func _turn_back(skeleton: Skeleton3D, top: int) -> void:
 		return
 	var across := (_posed[-1].basis.orthonormalized() * _rest_inverse) * Vector3.RIGHT
 	var yaw := rad_to_deg(atan2(-across.z, across.x))
-	var turn_now := lerpf(hold.chest_turn, hold.left_chest_turn, hold.side)
+	var turn_now := (
+		lerpf(hold.chest_turn, hold.left_chest_turn, hold.side) + rad_to_deg(hold.aim_yaw())
+	)
 	var degrees := (turn_now - yaw) * _chest_weight() * lean
 	_turn_spine(skeleton, Basis(Vector3.UP, deg_to_rad(degrees / _bones.size())))
 	_turn_head(skeleton, top, degrees, Vector3.UP)
