@@ -17,7 +17,7 @@ def check_agents(payload: dict[str, Any], config: dict[str, Any]) -> list[str]:
     if kind not in config.get("agents", {}).get("refused", []):
         return []
     project = Path(payload.get("cwd") or ".")
-    defined = sorted(p.stem for p in (project / ".claude" / "agents").glob("*.md"))
+    defined = sorted({p.stem for folder in (".claude", ".agents") for p in (project / folder / "agents").glob("*.md")})
     allowed = defined + config["agents"].get("helpers", [])
     return [f"the agent type {kind!r} has no instructions or enforced rules; start one of: {', '.join(allowed)}"]
 

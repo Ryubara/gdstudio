@@ -269,6 +269,7 @@ def init(
             }
             checkouts = sorted(p for p in (root / "repos").iterdir() if (p / ".git").exists())
             integrations.register_mcp(checkouts, servers, log)
+            integrations.write_antigravity_mcp([root, *checkouts], servers, log)
 
     log("prerequisites:")
     for check in check_prerequisites():
