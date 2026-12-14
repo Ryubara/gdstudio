@@ -75,7 +75,10 @@ func nudge() -> int:
 			continue
 		var out := bone.global_position - feet
 		out.y = 0.0
-		var depth := clampf(1.0 - out.length() / radius, 0.0, 1.0)
+		# Full push while inside the capsule itself, tapering to zero across `reach` outside it, so
+		# a limb tethered to a resting corpse still clears the legs when the body stops on top of it
+		# (PR #1572: shorter jog stops landed on a corpse with one bone stuck at 0.316 m < 0.34 m).
+		var depth := clampf((radius - out.length()) / maxf(reach, 0.001), 0.0, 1.0)
 		if depth <= 0.0:
 			continue
 		var away := out

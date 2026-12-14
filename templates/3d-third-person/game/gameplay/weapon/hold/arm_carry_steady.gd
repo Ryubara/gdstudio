@@ -84,7 +84,7 @@ func _skeleton_changed(_old: Skeleton3D, _new: Skeleton3D) -> void:
 
 func _process_modification_with_delta(delta: float) -> void:
 	var skeleton := get_skeleton()
-	if skeleton == null or settings == null:
+	if skeleton == null or settings == null or _weight <= 0.0:
 		return
 	if _count != skeleton.get_bone_count():
 		_find(skeleton)
