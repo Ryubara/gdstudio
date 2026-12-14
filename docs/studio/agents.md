@@ -28,6 +28,14 @@ covers well.
 A change to an agent's definition or to the docs it reads is measured, not assumed: the [agent evals](agent-evals.md)
 are small tasks with numbers to meet that the agent runs before and after the change.
 
+- **Approach:** List every permitted native Antigravity tool explicitly under `tools:` in each
+  `.agents/agents/*.md` definition, keeping `reviewer.md` read-only and using exact live tool names
+  pinned in `python/tests/test_agents.py`. **Watch out for:** unlike Claude Code, omitting `tools:` in
+  Antigravity defaults a custom subagent to read-only tools without `run_command`, `edit_file` or
+  `write_file`, and a misspelled or unmapped tool name can hang the subagent. **Seen:** gdstudio PR
+  #1598, 2026-12-14 (fix: added explicit `tools:` lists to all four worker definitions and an allowlist
+  plus required-tools check in `test_agents.py`).
+
 ## Structure reviews {#structure-reviews}
 
 <!-- new section: a review of how the studio is organised had no agent to run it; the 2026-11-07 review could only run

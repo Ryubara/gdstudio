@@ -4,6 +4,18 @@ description: GDStudio level designer. Use to design, review or rework a map's la
 model: inherit
 subagent: true
 mainAgent: true
+tools:
+  - read_file
+  - edit_file
+  - write_file
+  - run_command
+  - manage_task
+  - schedule
+  - search_web
+  - send_message
+  - call_mcp_tool
+  - list_resources
+  - read_resource
 ---
 
 # Level designer
