@@ -5,8 +5,8 @@
 [agents]
 # Agent types that may be started. `general-purpose` (also what an Agent call with no type starts) has no
 # instructions or enforced rules of its own, so it is refused: use a project agent or a read-only helper.
-refused = ["general-purpose"]
-helpers = ["Explore", "Plan", "fork", "claude-code-guide", "web-fetch", "statusline-setup"]
+refused = ["general-purpose", "self"]
+helpers = ["Explore", "Plan", "fork", "claude-code-guide", "web-fetch", "statusline-setup", "research", "browser", "image-generator"]
 
 [git]
 # Branches that take no commits and no pushes from a session: work happens on a branch, merged by pull request.
@@ -59,6 +59,7 @@ paths = [
   "**/.env", "**/.env.*", "**/*.pem", "**/*.key", "**/id_rsa*", "**/id_ed25519*",
   "**/gdstudio.local.toml", "**/.gdstudio-workspace",
   "**/.claude/projects/**/*.jsonl",
+  "**/.gemini/**/transcript*.jsonl",
   "**/.git/**", "**/.godot/**", "**/*.import",
   "**/tools/godot-*/**", "**/tools/blender-*/**",
 ]

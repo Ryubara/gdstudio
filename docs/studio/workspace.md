@@ -271,7 +271,7 @@ Steam or system installs are never used by the tooling: an automatic update woul
 | Blender in portable mode | `tools/blender-<version>/.../portable/` | its settings and add-ons stay apart from any other Blender |
 | Blender MCP add-on | inside the pinned Blender | installed as an extension |
 | Godot MCP addon, GdUnit4 | each game's `game/addons/<name>/` and the kit's `godot/addons/<name>/`, in the checkouts and worktrees that exist, and in each worktree `gds issue start` makes | copied in and excluded in `.git/info/exclude`; enabled by appending their `plugin.cfg` to the `[editor_plugins]` list of the real `project.godot`, which a local git filter (`gds-local-plugins`, set in `.git/info/attributes` and `.git/config`) takes out on the way into git and puts back on checkout where the addon is installed: no commit, diff or `git status` names them, so third-party code and its enablement stay out of the public repositories |
-| MCP servers (`godot`, `blender`) | Claude Code, per checkout | `claude mcp add -s local`, from `[mcp]` in `tools.toml`; skipped when registered or with `--no-mcp` |
+| MCP servers (`godot`, `blender`) | Claude Code per checkout; Antigravity `.agents/mcp_config.json` at workspace root and per checkout (git-excluded) | `claude mcp add -s local` and `.agents/mcp_config.json`, from `[mcp]` in `tools.toml`; skipped when registered or with `--no-mcp` |
 
 The Godot MCP drives a live editor and the Blender MCP a live Blender: open the pinned program with its add-on enabled
 before an agent uses them. Headless scripts and Movie Maker need neither.

@@ -21,7 +21,8 @@ says otherwise for a task (decided 2026-11-10 after a Fable-Opus head-to-head on
 Animation is the exception: modelling and level design run on Fable 5.2, medium, and animation work (clips,
 poses, hand placement) on Opus 5.5, medium (decided 2026-11-12).
 
-Definitions: `.claude/agents/*.md`. A new agent is added only when a kind of work keeps recurring that none of these
+Definitions: `.claude/agents/*.md` (Claude Code) and `.agents/agents/*.md` (Antigravity / Gemini, with Antigravity
+frontmatter and native tool names). A new agent is added only when a kind of work keeps recurring that none of these
 covers well.
 
 A change to an agent's definition or to the docs it reads is measured, not assumed: the [agent evals](agent-evals.md)
