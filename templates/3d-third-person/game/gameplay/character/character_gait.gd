@@ -20,6 +20,8 @@ var lean := GaitLean.new()
 var momentum: MomentumBlend
 # The body state the momentum blend last started for (`extra_settle()`).
 var _settled_from: StringName = &""
+# Incremented on each full tree build so `MomentumBlend` smooths any rebuild even in the same state.
+var _rebuilds := 0
 
 
 ## The settings in use: `animation`'s, else the template's defaults.
@@ -69,6 +71,7 @@ func decorate(
 ## After the tree is set to `root`: the parameters set once, and the helper bones' tracks
 ## switched off or on (`HelperTracks`, by `GaitSettings.helper_tracks`).
 func after_build(animation: CharacterAnimation) -> void:
+	_rebuilds += 1
 	if animation.tree != null and animation.tree.tree_root != null:
 		transitions.hold(animation.tree, animation.animation_player)
 	if settings_of(animation).helper_tracks:
@@ -105,7 +108,7 @@ func add_jump(animation: CharacterAnimation, machine: AnimationNodeStateMachine)
 ## What the momentum blend watches: it starts from the drawn pose each time this changes.
 func pose_key(animation: CharacterAnimation) -> Vector2i:
 	var state := animation.body_state()
-	return Vector2i(hash(state), transitions.serial)
+	return Vector2i(hash(state), transitions.serial + _rebuilds * 65536)
 
 
 ## Whether the momentum blend carries the drawn pose's speed into the state it starts for (false
