@@ -149,11 +149,19 @@ every exit, kept with `--keep`, two calls at once).
   its captures are made. **Watch out for:** every agent's kept games and logs sit side by side in the user's temp
   folder as `gds-tt-*`; a cleanup by that glob deleted other agents' kept games, some mid-run, before it was
   stopped. **Seen:** gdstudio #1156, 2026-11-12.
+- **Approach:** After a `gds template test` was killed through its shell (a timeout, a stopped background task),
+  find what it left by its own names: its folder on the run's `workspace` line, and its Godot processes by their
+  command lines (`Get-CimInstance Win32_Process -Filter "Name like 'godot%'"`, the ones naming that folder); stop
+  those and `gds template clean` that folder alone. **Watch out for:** killing the shell leaves the Godot it started
+  running and its `gds-tt-*` folder in the temporary folder, beside other agents' runs of the same prefix.
+  **Seen:** gdstudio PR #1442, 2026-11-14.
 - **Approach:** To try a change in a kept game, copy the template's changed scripts and scenes over and make the game
   again (`gds template game`) when `project.godot` changed. **Watch out for:** the made game's `project.godot` is the
   template's with the autoloads and addon settings `gds template game` adds; copying the template's over it dropped
   `UIRouter` and the other autoloads, and every suite that loads `main.tscn` failed on parse errors with nothing of
-  the change in them. **Seen:** gdstudio #1400, 2026-11-13.
+  the change in them. **Seen:** gdstudio #1400, 2026-11-13; gdstudio #1587, 2026-11-17 (a sync by
+  `git ls-files -m` copies only files still changed, so a file put back in the worktree stayed changed in the game and
+  doubled a fix; list the files against the base commit, `git diff --name-only <base sha>`, as the entry below does).
 - **Approach:** To compare main and the branch in one kept game, write main's files from the base commit named by its
   hash (`git show <base sha>:<path>`), and list the files to swap with `git diff --name-only <base sha>`. **Watch out
   for:** a swap script that took "main" from `HEAD` ran the branch's own files as main once the branch had a commit, so
@@ -276,8 +284,9 @@ another game with no `.import`: the full local run was green and CI's step faile
   2026-11-14.
 - **Approach:** Point `gds capture frames --project` and Godot's `--path` at the kept game's `game/` folder (`<printed
   path>/game`), not at the folder `--keep` or `gds template game` prints. **Watch out for:** the printed path is the
-  game's repository and its Godot project is the `game/` inside, so a capture given the repository found no project.
-  **Seen:** gdstudio PR #1530, 2026-11-14.
+  game's repository and its Godot project is the `game/` inside, so a capture given the repository found no project,
+  and a headless soak given it printed nothing and waited, using no processor, until its timeout killed it (four
+  runs of 300 s lost). **Seen:** gdstudio PR #1530, 2026-11-14; #1591, 2026-11-17.
 
 ## With `--local` {#with-local}
 

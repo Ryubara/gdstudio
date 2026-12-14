@@ -121,7 +121,7 @@ Part of [the character and its model](character.md) and [the 3D Third Person tem
   the count in `test_character_clips.gd`. **Watch out for:** `test_every_listed_clip_exists_and_every_clip_is_listed`
   counts every clip of every library on the player, so a library added only to `character_dressed.tscn` passes every
   targeted suite and fails only in the full run. **Seen:** kit #1254, the six melee clips (90 to 96, then 99
-  beside the three vault clips of #1239).
+  beside the three vault clips of #1239); PR #1592, 2026-11-17 (`pistol_reload`).
 - **Approach:** Take a track out of every character's blend by switching it off in the shared clips
   (`Animation.track_set_enabled(track, false)`, once per library at run time: `HelperTracks`); the mixer makes no
   cache for a track no clip has on, and skips it in the blend. **Watch out for:** `remove_track` on a clip of a
@@ -260,7 +260,7 @@ does it is on [AnimationTree](../animation-tree.md#gait-fitting). All of it is c
 | (moved) | | how long a reversal or a pivot is drawn, and all that shapes it, is on `CharacterTuning` > Turns > Look since gdstudio #1574 ([the look](turn-root-motion.md#turn-look)) |
 | `momentum_blend`, `momentum_half_life`, `momentum_speed_limit` | on, 0.05 s, 720 degrees a second | a change of body state shows at once and the difference from the drawn pose dies away (`MomentumBlend`), in place of the cross-fade over `blend_time` |
 | `slide_exit_half_life` | 0.12 s | the half-life into the slide's exit, which carries no speed in ([the exit](moves.md#slide), gdstudio #1577) |
-| `lean`, `lean_clips`, `lean_full_at`, `lean_time` | on, `gds/Lean_Left` and the rest, 20 m/s², 0.12 s | the lean into the acceleration, built only when the four lean clips exist |
+| `lean`, `lean_clips`, `lean_full_at`, `lean_time`, `sprint_lean`, `start_lean_scale` | on, `gds/Lean_Left` and the rest, 20 m/s², 0.12 s, 14 degrees, 0.25 | acceleration and turn lean from the four lean clips, damped during start transition clips (`start_lean_scale`), plus sustained forward spine pitch while sprinting (`sprint_lean`, head counter-pitched, legs untouched) |
 | `jump_choices` and the Jump group | on; `gds/Jump_Start_Run_L` and `_R` from 2.5 m/s, `gds/Jump_Rise` and `gds/Jump_Apex` at 3 m/s up and 4 down, `gds/Land_Hard` from 9 m/s of fall, `gds/Land_To_Jog` asked to run at 2.5 m/s | the jump's clips picked by the body's numbers ([the jump's clips](#jump-clips), `JumpAnimation`); off, `jump_clip`, `air_clip` and `land_clip` alone |
 | `stance_clips`, `stand_to_crouch_clip`, `crouch_to_stand_clip`, `stand_to_crouch_time`, `crouch_to_stand_time` | on, `gds/Stand_To_Crouch`, `gds/Crouch_To_Stand`, 0.5 s, 0.53 s | a crouch and a stand at rest drawn by their clips, carried (no cross-fade; the momentum blend takes the pose in and out), and getting up with crouch let go going on into the stand's clip; a move, jump or slide asked for ends the clip on its frame, and a moving body changes stance by the momentum blend alone (`StanceAnimation`, gdstudio #1576). The times keep the drop and the rise under gravity's pace; the capsule changes in `crouch_time` whatever they are |
 | `helper_tracks` | off | the clips' `ik_` target tracks blended; off, switched off in the game (`HelperTracks`, gdstudio #1438): nothing drawn follows them, the pose is the same and the tree 4 to 5 µs a character cheaper |
@@ -311,6 +311,16 @@ kit #1157 (each moving one ends as a foot strikes; a turn on the spot ends on th
   came during the clip, or block the pick under the same state. **Watch out for:** ending every clip of an aiming
   body made an aimed walk's stop begin and end on alternate frames, which only `test_aimed_takeoff.gd`'s gun speed
   caught. **Seen:** gdstudio #1565, 2026-11-15 (`GaitTransitions._acted`, a clip begun aimed keeps its aim).
+- **Approach:** Read a drawn pose while tuning a gait setting in `skeleton_updated`, each tick its own frame, as
+  [the look](turn-root-motion.md#turn-look) does. **Watch out for:** `get_bone_global_pose` read after `advance()`
+  is the tree's pose before the skeleton's modifiers, the momentum blend among them, so a jump read there is not
+  the one drawn. **Seen:** gdstudio #1565 (PR #1566), 2026-11-15.
+- **Approach:** Apply sustained sprint forward lean on the spine alone (counter-pitching the head to keep gaze level)
+  and damp acceleration lean (`start_lean_scale`) during `GaitTransitions.Kind.START` clips, tested against both
+  steady trunk angles across weapons (`test_sprint_feel.gd`) and foot planting (`test_gait_speed_match.gd`). **Watch
+  out for:** adding full-body `Lean_Fwd` over a swinging sprint stride rotated the planted leg arc and pushed foot
+  slide from 3 mm to 13.1 mm, while full acceleration lean stacked onto `Idle_To_Sprint`'s built-in pitch lurched
+  the trunk to 36.4 degrees before straightening back to 9.8 at top speed. **Seen:** gdstudio #1606, 2026-12-13.
 
 ### Turns moved by their clip {#turn-root-motion}
 

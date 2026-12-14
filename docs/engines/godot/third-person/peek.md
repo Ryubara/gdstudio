@@ -257,6 +257,12 @@ it from the front too (`PEEK_VIEW=front`, `PEEK_BODY=male`).
   **Watch out for:** the peek tour's crouched shots met the boards' lower edge (0.5 m below the middle at 10 m), so a
   10 degree change of the left shoulder's chest turn made the crouched left shot miss below; the pitch is now
   `CROUCHED_PITCH`. **Seen:** gdstudio #1436, 2026-11-13.
+- **Approach:** When tuning or testing a rifle lean's head position, account for the stance's raise pulling the drawn
+  head back from the bend's roll, and cross-check any head-placement or camera change against the eye point and
+  [Actions while leaning](#lean-actions). **Watch out for:** the rifle stance's raise undoes most of the lean's roll,
+  so on a rifle lean the drawn head sits 12 to 14 cm from the step's eye point and camera (where the pistol and empty
+  hands stay within 3 cm); keeping that offset vs. moving the camera or stance is an open design call. **Seen:**
+  gdstudio #1585 (PR #1593), 2026-11-17.
 
 ## Actions while leaning {#lean-actions}
 

@@ -128,7 +128,7 @@ func test_the_sprint_and_the_slide_after_a_burst_are_the_ones_before_it(
 	await InputSim.ticks(get_tree(), 60)
 	InputSim.key(KEY_SHIFT, true)
 	var sprint: Dictionary = await _gait("%s sprint" % body)
-	_assert_upright(sprint)
+	_assert_sprint_lean(sprint)
 	var slide: Dictionary = await _slide("%s slide" % body)
 	await _burst()
 	await InputSim.ticks(get_tree(), AFTER_SHOT)
@@ -375,6 +375,34 @@ func _assert_upright(state: Dictionary) -> void:
 			)
 		)
 		. is_equal_approx(hold.carry_lean_limit, CARRY_LEAN)
+	)
+	(
+		assert_float(state.trunk_bob)
+		. override_failure_message(
+			"%s: the trunk is held still (%.2f degrees)" % [state.tag, state.trunk_bob]
+		)
+		. is_greater(TRUNK_BOB)
+	)
+
+
+# The rifle's sprint relaxes `carry_lean_limit` toward `sprint_carry_lean_limit`, so sprinting
+# leans more forward than jogging while staying within the sprint limit and keeping stride bob.
+func _assert_sprint_lean(state: Dictionary) -> void:
+	var hold := _player.model.get_node("RifleHeld") as TwoHandHold
+	(
+		assert_float(state.trunk_forward)
+		. override_failure_message(
+			(
+				"%s: sprint trunk leans %.1f degrees (expected > %.1f and <= %.1f)"
+				% [
+					state.tag,
+					state.trunk_forward,
+					hold.carry_lean_limit + 2.0,
+					hold.sprint_carry_lean_limit + CARRY_LEAN,
+				]
+			)
+		)
+		. is_between(hold.carry_lean_limit + 2.0, hold.sprint_carry_lean_limit + CARRY_LEAN)
 	)
 	(
 		assert_float(state.trunk_bob)

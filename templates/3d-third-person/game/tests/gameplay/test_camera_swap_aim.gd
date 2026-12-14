@@ -418,6 +418,8 @@ func test_by_default_an_aimed_swap_keeps_the_point() -> void:
 
 
 func test_with_keeping_when_not_aiming_on_a_sprinting_swap_keeps_the_point() -> void:
+	# Isolate anchor geometry from the default subtle sprint shake (0.28 deg on the lens).
+	_rig.sprint_shake_amplitude = 0.0
 	_board(30.0)
 	await _sprint()
 	var point := _aimed_point()

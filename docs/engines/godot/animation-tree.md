@@ -59,6 +59,12 @@ cycle: a seek is a cut.
   template's blend space puts each gait at a tuned speed and plays it at its own pace, so no gait's feet hold the
   floor ([the gaits, measured](../../tools/blender/library-clip-audit.md#audit-gaits)). **Seen:** gdstudio #1150 (PR
   #1165), 2026-11-11; fixed in gdstudio #1158 ([gaits fitted to the body](#gait-fitting)).
+- **Approach:** When the held weapon changes, update the weapon layer's clips, bone filters, additive shot wiring and
+  prone aim blend points in place instead of replacing `tree.tree_root`, and bump `MomentumBlend`'s pose key on any
+  real rebuild. **Watch out for:** rebuilding the whole tree on weapon swap restarted the locomotion state machine at
+  `ground` t=0 mid-stride while leaving `pose_key` unchanged, teleporting both feet 54 to 80 cm and jolting the chest
+  5 degrees in one frame. **Seen:** gdstudio #1607, 2026-12-13 (fix: `WeaponLayers.update_weapon()`,
+  `ShotLayer.rewire()`, `ProneAnimation.update_weapon()`, `test_weapon_switch_moving.gd`).
 
 ## Stepping a tree by hand in tests {#stepping-a-tree-by-hand-in-tests}
 
@@ -154,6 +160,13 @@ stride.
   two-pass solve, so at an aim weight of 0.11 the chest took the first pass whole (80 of 80 degrees) and at an
   influence of 0 it still turned 75 degrees; a modifier that writes each bone once blended exactly (9.0 of 90 degrees at
   0.1). **Seen:** gdstudio #1318, 2026-11-11 (`test_aim_fold.gd`).
+- **Approach:** Switch a `SkeletonModifier3D` off whenever `is_zero_approx(weight)` instead of testing `weight > 0.0`,
+  keep `influence = 1.0` on inactive modifiers, and blend inside `_process_modification_with_delta` for arm-carry
+  modifiers. **Watch out for:** in Godot 4.7.2, a `5.55e-17` float remainder on `holster_time = 0.2` at 60 Hz left
+  `HoldArmSteady` active at sub-epsilon `influence` ahead of `TwoHandHold` at `1.0` and inactive finger modifiers at
+  `0.0`, making `Skeleton3D` restore the earlier arm rotations at the downstream `0.0` node (splaying both arms 56 to
+  64 cm and 89 degrees for one frame). **Seen:** gdstudio #1607, 2026-12-13 (fix: `ArmCarrySteady`, `HoldWeights`,
+  `WeaponHold`, `test_weapon_switch_moving.gd`).
 
 ## A blend worked out by hand {#a-blend-worked-out-by-hand}
 

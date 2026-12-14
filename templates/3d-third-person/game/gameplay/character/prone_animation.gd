@@ -83,6 +83,30 @@ static func has_aim(hold: WeaponDef) -> bool:
 	return hold != null and hold.prone_aim_clip != &""
 
 
+## Updates the prone state's aim blend space in place when the held weapon changes (gdstudio #1607).
+static func update_weapon(prone: AnimationNodeBlendTree, idle: StringName, hold: WeaponDef) -> void:
+	if prone == null:
+		return
+	var pose := prone.get_node(&"AimPose") as AnimationNodeBlendSpace1D
+	if pose == null or pose.get_blend_point_count() < 3:
+		return
+	var angles := hold.prone_aim_angles if hold != null else Vector2(25.0, 20.0)
+	pose.min_space = -maxf(angles.x, 0.1)
+	pose.max_space = maxf(angles.y, 0.1)
+	var level: StringName = hold.prone_aim_clip if has_aim(hold) else idle
+	var down: StringName = hold.prone_aim_down_clip if has_aim(hold) else idle
+	var up: StringName = hold.prone_aim_up_clip if has_aim(hold) else idle
+	(pose.get_blend_point_node(0) as AnimationNodeAnimation).animation = (
+		down if down != &"" else level
+	)
+	(pose.get_blend_point_node(1) as AnimationNodeAnimation).animation = level
+	(pose.get_blend_point_node(2) as AnimationNodeAnimation).animation = (
+		up if up != &"" else level
+	)
+	pose.set_blend_point_position(0, pose.min_space)
+	pose.set_blend_point_position(2, pose.max_space)
+
+
 ## How far `body` lies with a weapon that has a prone aim (0 up, or no such weapon; 1 lying): by
 ## this much the prone aim replaces the standing weapon layer.
 func lying(body: Character, hold: WeaponDef) -> float:

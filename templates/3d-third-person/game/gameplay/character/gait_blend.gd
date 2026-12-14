@@ -115,10 +115,15 @@ func drive(animation: CharacterAnimation, speed: float, delta: float) -> void:
 		place_points(animation.character.tuning)
 	var crouch_drawn := _crouch_drawn(animation, delta)
 	var shown := animation.body_state()
+	var smooth_all := (
+		animation.character != null
+		and animation.character.tuning != null
+		and not animation.character.tuning.run_turn_clips
+	)
 	for state: StringName in _spaces:
 		var entry: Dictionary = _spaces[state]
 		var target := position_at(entry.speeds, speed)
-		var at := _follow(entry, target, delta, shown == state)
+		var at := _follow(entry, target, delta, shown == state, smooth_all)
 		if state == CharacterAnimation.CROUCH and not crouch_drawn:
 			continue
 		tree.set(entry.position, at)
@@ -138,11 +143,15 @@ func drive(animation: CharacterAnimation, speed: float, delta: float) -> void:
 # no speeds between (`_seam()`: the jog alone to 5.2 m/s, the sprint alone from 5.2), it moves
 # toward `target` (`position_at()`) by at most one gait in `gait_change_time`, counted in points
 # (`_steps_at()`), so a speed that crosses the seam in a tick still blends the pose over that time.
-# Elsewhere, and while its state is not the machine's (`current`: a transition clip or a stance
-# draws the body, and hands over to the speed's own position), it is `target`: a blend with
-# speeds of its own already spreads the change, and slowed there the walk's arms fading out of a
-# crouch walk into a jog moved a hand 0.18 m in a tick, not 0.12.
-func _follow(entry: Dictionary, target: float, delta: float, current: bool) -> float:
+# With `smooth_all` (`CharacterTuning.run_turn_clips` off), every active blend-space step is
+# rate-limited so fast `brake_deceleration` reversals in `GROUND` never snap across a gait or into
+# idle in one tick. Elsewhere, and while its state is not the machine's (`current`: a transition
+# clip or a stance draws the body, and hands over to the speed's own position), it is `target`: a
+# blend with speeds of its own already spreads the change, and slowed there the walk's arms fading
+# out of a crouch walk into a jog moved a hand 0.18 m in a tick, not 0.12.
+func _follow(
+	entry: Dictionary, target: float, delta: float, current: bool, smooth_all := false
+) -> float:
 	var drawn: float = entry.drawn
 	if drawn == target:
 		return target  # At rest on the speed's own position: most frames, nothing to work out.
@@ -155,7 +164,7 @@ func _follow(entry: Dictionary, target: float, delta: float, current: bool) -> f
 		or drawn < 0.0
 		or time <= 0.0
 		or delta <= 0.0
-		or not _crosses_seam(speeds, from, to)
+		or (not smooth_all and not _crosses_seam(speeds, from, to))
 	):
 		entry.drawn = target
 		return target

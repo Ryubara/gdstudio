@@ -49,6 +49,11 @@ given `--out out` wrote somewhere else (make it absolute in the shell, `"$(pwd)/
   the layout test refuses (run probes with `python -B`). **Seen:** gdstudio #1150, 2026-11-11 (fix: the probes
   moved to the scratch folder; the cache folder was deleted before the push); gdstudio #1151, 2026-11-11 (the same
   numpy failure from a script in the shared temp folder).
+- **Approach:** Run the own clips' `build_own.py` from its folder with `uv run --with numpy python -B build_own.py
+  ... --blender "$(gds tool path blender)"`, as its README and [the toolkit](clip-toolkit.md) say. **Watch out
+  for:** the kit's project (`uv run --project <kit>/python`) has no numpy, so the build starts and the first clip
+  module fails on `import numpy`. **Seen:** gdstudio PR #1442 (its refresh: `ship locomotion --check` after a merge
+  of main), 2026-11-14.
 - **Approach:** Keep a Python package inside a game free of `__init__.py` (a folder of modules imports as a
   namespace package), and set `sys.dont_write_bytecode = True` in a Blender script before it imports a module of
   the game (or start Blender with `--python-expr "import sys; sys.dont_write_bytecode = True"` before `-P`).
@@ -69,9 +74,9 @@ given `--out out` wrote somewhere else (make it absolute in the shell, `"$(pwd)/
   templates/repo/ruff.toml <files>` and the same with `ruff format` (120 columns). **Watch out for:** the kit's ruff
   pre-commit hooks cover only `python/` and `.claude/hooks/`, so a template script is never linted in the kit, and
   ruff run on it without `--config` finds no settings above it and wraps at 88. **Seen:** gdstudio #1150 (PR #1165),
-  2026-11-11; gdstudio #1084, 2026-11-11 (a bare `ruff format` rewrapped the hold's solver; formatted again at 120);
-  gdstudio #1293, 2026-11-11 (a bare `ruff format` rewrapped the 120-column `limb_overlap.py`, 150 lines of noise in
-  the commit, put back by hand; the prone build scripts are still wrapped at 88); #1052, 11-12.
+  #1084 and #1293, 2026-11-11 (a bare `ruff format` rewrapped the hold's solver, formatted again at 120, and the
+  120-column `limb_overlap.py`, 150 lines of noise in the commit put back by hand; the prone build scripts are still
+  wrapped at 88); #1052, 11-12; PR #1592, 11-17 (main's `build_pistol_rack.py` fails it, 8 errors).
 
 ## Rebuilding a committed file {#rebuilding}
 
@@ -111,6 +116,14 @@ again ([checked in CI](#ci)).
   gdstudio #1494 after #1489, 2026-11-14 (the `--check` argument; fix: the six reports measured again, only the hash
   changed); PR #1369, 11-14 (a merge: its clips unchanged, only the hashes); #1442, 11-14 (its own
   `locomotion.glb`: measured again with the merged build, never one side taken).
+- **Approach:** After rebuilding a shipped clip, and again after every merge of main into the branch that rebuilds
+  it, search the game for numbers measured on that clip's pose and measure them again; run the whole template suite,
+  not only the clip suites. **Watch out for:** #1160 rebuilt `Idle` on the form body while main (#1256) measured
+  `Weapon.no_muzzle_offset` on the old `Idle` and tightened its test from 50 mm to 5: each side passed alone and the
+  two together put the aimed muzzle 6.2 mm from the offset, so the pull request's check went red in a weapon suite no
+  clip change had touched. **Seen:** gdstudio #1160 (PR #1285), 2026-11-12 (the offset measured again: 0.2 mm off; and
+  once more after #1262 moved the pistol's seat, 6 mm off until measured); gdstudio #1576, 2026-11-17 (playing the
+  stance clips at rest slowed the drawn stand, and `test_shot_hull.gd` needed the old rise).
 
 ## Checks in the build {#checks}
 

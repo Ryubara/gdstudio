@@ -19,8 +19,9 @@ clip's at its first frame, and its facing is where it began plus `turn`. Travel 
 brakes the old way while it already faces round and only then speeds up the new way. `GaitTransitions` plays the clip
 the step started at the step's time into it (`turn_motion.clip`, `elapsed`, a new one on each `serial`), so the feet
 drawn are the ones the body moves by: on open floor the body is on the travel curve to 0.1 mm and on the turn curve to
-0.01 degrees every committed tick (`test_turn_root_motion.gd`). Inspector: `CharacterTuning` > Turns (`turn_root_motion`,
-`pivot_angle`, `reversal_angle`, `turn_hand_back`, `reversal_clips`, `pivot_clips`), and `CharacterController.turn_clips`.
+0.01 degrees every committed tick (`test_turn_root_motion.gd`). Inspector: `CharacterTuning` > Turns (`run_turn_clips`,
+`turn_root_motion`, `pivot_angle`, `reversal_angle`, `turn_hand_back`, `reversal_clips`, `pivot_clips`), and
+`CharacterController.turn_clips`.
 
 - **Control.** The clip is picked on the tick the stick asks for the turn, its side by the way the stick asks the
   body to turn. The body then follows the clip until the turn is made or the stick turns
@@ -90,8 +91,11 @@ share of the clip's turn curve played, against the capsule's facing: the hips sw
 the capsule already goes the new way. A difference left by an end or a cut halves every `turn_look_settle` (0.06 s).
 A wish that moves `turn_look_cut_angle` (40 degrees) or more from the one it was drawn for, or an aim taken, a crouch,
 lying down, a slide or an action ends it that frame; the momentum blend smooths the cut. Every one of these is read
-when a turn begins, so a change in the inspector shows on the next turn (`test_turn_look_tuning.gd`). Cosmetic: never
-sent; a puppet draws it from its own velocity and goal.
+when a turn begins, so a change in the inspector shows on the next turn (`test_turn_look_tuning.gd`). Setting
+`CharacterTuning.run_turn_clips` false (default true, live in `CharacterTuning` > Turns; gdstudio #1611) skips running
+reversal and pivot clips (`Jog_Turn_*`, `Sprint_Turn_*`) in both Look and Root motion modes so the body stays in the
+ground locomotion blend at normal `turn_facing` pace (standing turns on the spot, starts and stops stay on). Cosmetic:
+never sent; a puppet draws it from its own velocity and goal.
 
 On foot the capsule faces where it goes at `turn_speed` (9 rad/s, the share of the turn left a second) and at most
 `turn_rate_most` (400 degrees a second; `CharacterTuning.turn_facing`, shared with the AI's lean tick): simulation, so
@@ -113,7 +117,10 @@ the server and a predicting client turn it alike. From the press (gdstudio #1574
 The sprint reversal's turn comes in two parts over two contacts (about 75 degrees, a held stride in profile, then the
 rest): sped up, the hold reads as the weight going over the planted foot for about 0.12 s. A look whose capsule faced
 round faster than the clip leaves the drawn body up to 69 degrees behind the facing mid-turn (sprint) and 46 (jog),
-back to under 3 at its end; nothing drawn follows the capsule's facing but the rig, which carries the offset.
+back to under 3 at its end. The rig carries the offset, and `CharacterModel.drawn_turn` holds it for the parts in the
+model's slot beside the rig that are drawn with the body: the rifle's hold turns by it (gdstudio #1587,
+[turned with the drawn body](rifle-hands.md#rifle-hands)). A new part placed in the slot's space at the body (not on a
+bone) turns by it too.
 
 The gait cycles they leave are 0.67 s (jog) and 0.60 s (sprint): each clip was four to six cycles long. A turn on the
 spot (aiming while standing) is seeked by the body's turn, at most `transition_pace` (4 since #1565, 2 before) times
@@ -167,6 +174,19 @@ transitions) or while a start or a blend is under way (the momentum blend). Each
   frames into the crouch alone fixed it (`CharacterGait.CROUCH_SETTLE`); five for every state moved the aimed
   take-off's blend past `test_aimed_takeoff.gd`'s bound. **Seen:** gdstudio #1565, 2026-11-15
   (`tests/fixtures/move_response.gd`).
+- **Approach:** When an action's own clip moves a bone faster than the hand-off bound (a leg sweep), bound what the
+  hand-off adds: each tick may move what the clip alone moves then, read from the clip played from rest, plus the
+  bound; and check that reference starts on the drawn pose (its first ticks under 0.04 m). **Watch out for:** the
+  bound above reads as a raw move a tick, and the to-prone clip moves a toe 0.33 m a tick, more than the crouch's
+  whole bound, so no hand-off could pass it ([prone](moves.md#prone)). **Seen:** gdstudio #1568 (PR #1570),
+  2026-11-15.
+- **Approach:** Keep running reversal and pivot clips toggleable live (`CharacterTuning.run_turn_clips`), suppress
+  `Kind.START` across a skipped reversal's zero-velocity crossing, and rate-limit active `GaitBlend` steps by
+  `gait_change_time` while `run_turn_clips` is off. **Watch out for:** under `brake_deceleration` (40 m/s²), the
+  capsule stops and reverses at 0.10 s (jog) / 0.16 s (sprint) while the sped-up look clip plants forward until 0.30 /
+  0.35 s behind a 0.08 s dead-yaw lead-in and a 0.10–0.14 s flat 75.6° yaw plateau; disabling the clip exposed
+  un-throttled `GROUND` speed drops that snapped a foot 0.407–0.482 m in one tick and falsely fired `Idle_To_*`.
+  **Seen:** gdstudio #1611, 2026-12-13 (`test_turn_look_tuning.gd`).
 
 **How a stop moves the body** (gdstudio #1415). A body on its feet with the stick let go slows by the stop deceleration
 of the gait whose speed band it is in (`CharacterTuning` > Ground > Stops): `walk_stop_deceleration` 2.84 m/s² up to
