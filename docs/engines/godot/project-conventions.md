@@ -55,7 +55,7 @@ game/
   Deadnight #687, #1359, 11-03 to 11-06 (rules into classes); gdstudio #1041, 11-10 (`character.gd` at 1000 failed
   three pull requests that passed alone: [its modules](third-person/character.md#controller)); #1187, 11-11 (pre-push
   refused every push); #1393 (`HoldCarry`), #1420 (`CharacterGoal`), 11-13; #1287, 11-14 (`character_animation.gd`
-  at 999: five parts, bones byte-equal before and after).
+  at 999: five parts, bones byte-equal before and after); #1602, 12-13 (ragdoll).
 - **Approach:** When code leaves a script near the 1000-line limit, give whatever it adds to the old script or its base
   class (a member holding the new class) a name no local or parameter in the scripts that see it uses: grep them for the
   name before the first run ([names](gdscript.md#names-and-types)). **Watch out for:** a member is in scope in every
