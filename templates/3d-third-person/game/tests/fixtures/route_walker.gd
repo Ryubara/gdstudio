@@ -97,6 +97,11 @@ func walk(
 			release()
 			return false
 	release()
+	# Wait for a drop or jump at the route's end to land before reporting arrival height.
+	var settle := 0
+	while not player.is_on_floor() and settle < 60:
+		await tree.physics_frame
+		settle += 1
 	return true
 
 
