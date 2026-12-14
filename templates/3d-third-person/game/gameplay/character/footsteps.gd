@@ -30,6 +30,10 @@ signal stepped(foot: StringName, crouched: bool)
 @export var steps: Array[AudioStream] = []
 ## How much the pitch of a step varies, as a share (0.05 is 5 percent either way).
 @export_range(0.0, 0.5, 0.01) var pitch_variation := 0.05
+## Extra volume added to `Step` while sprinting, in decibels (0 leaves walk, jog and sprint equal).
+@export_range(0.0, 18.0, 0.5, "suffix:dB") var sprint_volume_db := 6.0
+## Base pitch scale of `Step` while sprinting (slightly lower sounds heavier).
+@export_range(0.5, 1.5, 0.01) var sprint_pitch_scale := 0.96
 
 @export_group("Timing")
 ## The bones that touch the ground.
@@ -54,6 +58,7 @@ var _since := 10.0
 var _rng := RandomNumberGenerator.new()
 var _last_pick := -1
 var _settle := false
+var _step_base_volume_db := NAN
 
 
 func _ready() -> void:
@@ -117,8 +122,14 @@ func play_step(foot: StringName = &"") -> void:
 	if sound == null or steps.is_empty():
 		return
 	_since = 0.0
+	var sprinting := not crouched and character != null and character.is_sprinting()
+	if not crouched:
+		if is_nan(_step_base_volume_db):
+			_step_base_volume_db = sound.volume_db
+		sound.volume_db = _step_base_volume_db + (sprint_volume_db if sprinting else 0.0)
 	sound.stream = DecodedSounds.decoded(steps[_pick()])
-	sound.pitch_scale = 1.0 + _rng.randf_range(-pitch_variation, pitch_variation)
+	var base_pitch := sprint_pitch_scale if sprinting else 1.0
+	sound.pitch_scale = base_pitch + _rng.randf_range(-pitch_variation, pitch_variation)
 	sound.play()
 	stepped.emit(foot, crouched)
 

@@ -82,6 +82,13 @@ extends Resource
 @export_range(1.0, 80.0, 0.5, "suffix:m/s²") var lean_full_at := 20.0
 ## Seconds the lean takes to follow the body (a lag that keeps a jolt of the controller off it).
 @export_range(0.0, 1.0, 0.01, "suffix:s") var lean_time := 0.12
+## Sustained forward spine lean added while sprinting above `run_speed`, in degrees split across
+## the spine with partial head counter-pitch (0: none). Leaves the legs untouched so planted feet
+## do not slide.
+@export_range(0.0, 25.0, 0.5, "suffix:deg") var sprint_lean := 14.0
+## Share of forward acceleration lean kept while a start transition clip plays
+## (`GaitTransitions.Kind.START`): start clips already pitch forward into the push-off.
+@export_range(0.0, 1.0, 0.01) var start_lean_scale := 0.25
 
 @export_group("Jump")
 ## Picks the jump's clips by the body's own numbers (`JumpAnimation`, gdstudio #1371): the

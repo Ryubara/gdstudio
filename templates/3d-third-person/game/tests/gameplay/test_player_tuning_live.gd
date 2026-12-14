@@ -44,6 +44,7 @@ func test_every_number_has_its_default_pinned() -> void:
 		&"run_speed": 4.0,
 		&"sprint_speed": 6.5,
 		&"acceleration": 28.0,
+		&"sprint_acceleration": 15.0,
 		&"deceleration": 36.0,
 		&"brake_deceleration": 40.0,
 		&"turn_speed": 9.0,

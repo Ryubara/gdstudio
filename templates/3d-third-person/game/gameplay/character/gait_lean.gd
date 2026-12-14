@@ -34,6 +34,8 @@ const ADD := "/add_amount"
 var settings: GaitSettings
 ## The lean now, -1 to 1 each: x to the right, y forward.
 var amount := Vector2.ZERO
+## Sustained forward spine pitch while sprinting, in radians (applied by `MomentumBlend`).
+var sprint_pitch := 0.0
 var _built := false
 var _velocity := Vector3.ZERO
 var _primed := false
@@ -97,10 +99,11 @@ func add_to(
 	_built = true
 
 
-## Follows the body: its acceleration along and across its facing, through the lag of
-## `lean_time`, into each way's amount.
-func drive(tree: AnimationTree, body: Character, delta: float) -> void:
-	if not _built or delta <= 0.0:
+## Follows the body: its acceleration along and across its facing, damped by `start_lean_scale`
+## while a start transition clip plays (`starting`), plus sustained forward `sprint_pitch` above
+## `run_speed`, through the lag of `lean_time`.
+func drive(tree: AnimationTree, body: Character, delta: float, starting := false) -> void:
+	if settings == null or delta <= 0.0:
 		return
 	var velocity := Vector3(body.velocity.x, 0.0, body.velocity.z)
 	var accel := (velocity - _velocity) / delta if _primed else Vector3.ZERO
@@ -110,8 +113,27 @@ func drive(tree: AnimationTree, body: Character, delta: float) -> void:
 	var right := forward.cross(Vector3.UP)
 	# A turn is an acceleration across the way the body moves: the velocity turns with it.
 	var goal := Vector2(accel.dot(right), accel.dot(forward)) / settings.lean_full_at
+	var braking := goal.y < 0.0
+	if starting and goal.y > 0.0:
+		goal.y *= settings.start_lean_scale
 	goal = goal.clamp(-Vector2.ONE, Vector2.ONE)
 	var share := clampf(delta / maxf(settings.lean_time, 0.001), 0.0, 1.0)
+	var pitch_goal := 0.0
+	if (
+		not starting
+		and not braking
+		and settings.sprint_lean > 0.0
+		and body.is_sprinting()
+		and body.tuning != null
+	):
+		var run := body.tuning.run_speed
+		var sprint_share := clampf(
+			(velocity.length() - run) / maxf(body.tuning.sprint_speed - run, 0.01), 0.0, 1.0
+		)
+		pitch_goal = deg_to_rad(settings.sprint_lean) * sprint_share
+	sprint_pitch = lerpf(sprint_pitch, pitch_goal, share)
+	if not _built:
+		return
 	amount = amount.lerp(goal, share)
 	apply(tree, amount)
 

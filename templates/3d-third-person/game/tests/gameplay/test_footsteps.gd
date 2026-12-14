@@ -72,6 +72,8 @@ func test_every_export_has_its_default_pinned() -> void:
 		&"model": _player.get_node("Model"),
 		&"steps": _steps.steps,
 		&"pitch_variation": 0.05,
+		&"sprint_volume_db": 6.0,
+		&"sprint_pitch_scale": 0.96,
 		&"foot_bones": [&"foot_l", &"foot_r"],
 		&"swing_speed": 0.15,
 		&"min_stride": 0.2,
