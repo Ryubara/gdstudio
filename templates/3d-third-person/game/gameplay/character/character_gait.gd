@@ -88,7 +88,9 @@ func drive(
 	if playback != null:
 		transitions.step(animation, blend, playback, delta)
 		jump.step(animation, blend, playback)
-	lean.drive(animation.tree, animation.character, delta)
+	lean.drive(
+		animation.tree, animation.character, delta, transitions.kind == GaitTransitions.Kind.START
+	)
 
 
 ## The state `CharacterAnimation` should travel to when it asks for `state`.

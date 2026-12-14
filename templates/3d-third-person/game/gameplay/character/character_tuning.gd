@@ -29,6 +29,9 @@ extends Resource
 		emit_changed()
 ## How fast the character gets up to speed.
 @export_range(1.0, 80.0, 0.5, "suffix:m/s²") var acceleration := 28.0
+## How fast a sprinting character on its feet accelerates above `run_speed`, so `Jog -> Sprint`
+## has a readable drive ramp instead of snapping to top speed in a few ticks (0: `acceleration`).
+@export_range(0.0, 80.0, 0.5, "suffix:m/s²") var sprint_acceleration := 15.0
 ## How fast the character stops when the stick is let go.
 @export_range(1.0, 80.0, 0.5, "suffix:m/s²") var deceleration := 36.0
 ## A move stick pushed less than this share of the way walks instead of running.
@@ -313,7 +316,13 @@ func steer_toward(
 	var along := flat.dot(way)
 	var across := flat - way * along
 	var brake := maxf(brake_deceleration, rate)
-	along = move_toward(along, goal.length(), (brake if along < 0.0 else rate) * delta)
+	var target := goal.length()
+	var along_rate := rate
+	if along < 0.0:
+		along_rate = brake
+	elif sprint_acceleration > 0.0 and target > run_speed and along >= run_speed and target > along:
+		along_rate = minf(rate, sprint_acceleration)
+	along = move_toward(along, target, along_rate * delta)
 	return way * along + across.move_toward(Vector3.ZERO, brake * delta)
 
 
