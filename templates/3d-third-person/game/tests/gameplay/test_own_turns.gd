@@ -126,6 +126,8 @@ func test_a_turn_meets_its_neighbours_moving_as_they_move() -> void:
 				var worst := 0.0
 				var worst_bone := ""
 				for bone: String in mine_a:
+					if bone.begins_with("ik_"):
+						continue  # the turns key no `ik_` targets (gdstudio #1442)
 					var mine: Vector3 = mine_b[bone] - mine_a[bone]
 					var theirs: Vector3 = theirs_b[bone] - theirs_a[bone]
 					if mine.distance_to(theirs) > worst:

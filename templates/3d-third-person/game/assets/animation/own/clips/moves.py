@@ -127,23 +127,33 @@ STARTS = {
     },
     "sprint": {
         **START,
-        "prep": [5, 3],
-        "swing": 8,
-        "steps": [9, 9, 9, 9, 9],
-        "air": [1, -2, -4, -5, -5],
-        "gait_like": [0.3, 0.5, 0.7, 0.85, 1.0, 1.0],
-        "heel_early": 0.6,
+        "prep": [3, 2],
+        "swing": 6,
+        "steps": [9, 9],
+        "air": [1, -5],
+        "gait_like": [0.38, 1.0, 1.0],
+        "first_clear": 0.025,
+        "push_from": [2, 1],
+        "lever": 0.1,
+        "push_most": 8.0,
+        "push_end": 1,
+        "heel_early": 0.75,
         "stretch": 0.99,
-        "lean_limit": 20.0,
-        "push_most": 5.0,
-        "lean_fore": 0.25,
-        "lean_low": 0.15,
-        "reach_back": 0.4,
-        "dip": 0.045,
-        "lean": 0.6,
-        "body": [0.05, 0.8],
-        "arms": [0.02, 0.6],
-        "speed_limit": 80.0,
+        "lean_limit": 32.0,
+        "lean_fore": 0.12,
+        "lean_low": 0.02,
+        "lean": 0.2,
+        "lean_hips": 0.1,
+        "lean_head": 0.1,
+        "lean_lag": [1.5, 0.05],
+        "reach_fore": 0.36,
+        "reach_back": 0.36,
+        "dip": 0.015,
+        "arm_wide": [8.0, 10.0],
+        "body": [0.05, 0.88],
+        "body_turn": 0.56,
+        "arms": [0.02, 0.88],
+        "speed_limit": 85.0,
     },
 }
 ## The same for `walk_stop`, `jog_stop` and `sprint_stop`.
@@ -232,10 +242,17 @@ STOPS = {
         # enough that the Quaternius bodies' longer feet rolled 1.06 mm along the floor (the test holds 1).
         "air": [-4, 0],
         "gait_like": [0.5, 0.2, 0.0],
-        "lean": 0.45,
+        "lean": 0.30,
         "lean_hips": 0.12,
         "lean_fore": 0.12,
         "lean_low": 0.04,
+        # With #1605's 20-degree sprint lean, STOP's 2.0-frame lean lag kicked `upperarm_r` 0.51 degrees on
+        # `Sprint_Stop_06`'s frame 3 landing (limit 0.50); 2.2 smooths the onset to 0.25 without changing braking.
+        # Clearing the forward sprint carriage over [0.12, 0.35] with chest braking lean 0.30 keeps the early
+        # hand-off smooth (`test_slide_exit_blend.gd`) and the planted foot under `test_gait_stops.gd`'s 10 mm
+        # slide limit under `GaitLean`'s additive `Lean_Back`.
+        "lean_lag": [2.2, 0.3],
+        "body": [0.12, 0.35],
         # A brake step further ahead lowers the hips sooner (`lower`) and an entry four frames after the strike
         # then leaves the gait's first step by 16 mm at a knee (0.45 m), 9 mm at 0.35.
         "reach_fore": 0.35,

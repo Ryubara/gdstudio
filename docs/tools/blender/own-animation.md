@@ -57,7 +57,7 @@ inside the ranges; a number outside one is a decision written in the variant's n
 | Pelvis up and down | 30 to 50 mm | 60 to 95 mm | 60 to 100 mm | weight without a bounce. The sourced measure is the centre of mass (77 mm, SD 12, in a run), and the pelvis moves more: ours 79 and 90 mm over 64 and 69 |
 | Hips turn, shoulders turn | 6 to 10, 6 to 10 degrees, opposed (about 14 between them) | 8 to 14, 15 to 25 | 10 to 16, 20 to 30 | the trunk winds against the legs; the arms swing in their sockets |
 | Pelvis tips toward the swinging leg | 4 to 8 degrees | 5 to 10 | 5 to 10 | the hip drops over the leg that carries nothing |
-| Trunk lean at a steady pace | 2 to 5 degrees | 4 to 8 | 6 to 12 | the rest of the lean is acceleration's, added by the lean layer |
+| Trunk lean at a steady pace | 2 to 5 degrees | 4 to 8 | 18 to 24 | the sprint holds a clear forward drive over the jog; the rest of the lean is acceleration's, added by the lean layer |
 | Forearm behind upper arm, hand behind forearm | 1 to 2 frames each | 1 to 2 | 1 to 2 | each part starts after the part it hangs from |
 | Chest behind hips, head behind chest | 1 to 3 frames | 1 to 2 | 1 to 2 | the turn travels up the spine |
 | Halves of the cycle differ by | 1 to 4 degrees | 1 to 4 | 1 to 4 | alive, but no limp |
@@ -123,6 +123,14 @@ one clip symmetric about its own middle. The build measures it (`mirror_numbers`
   into three frames; air poses 84 degrees apart, swept by the game's 0.15 s blend; quadratic eases; an idle arm's
   thigh search (`clear`) jolting as the thigh moves. The take-off's upper arm ran 1177 degrees a second, the jog's
   382. **Seen:** gdstudio #1369, 2026-11-12, the maintainer's review (`clips/jump.py`).
+- **Approach:** Give `Sprint` its own forward torso pitch (18 to 24 degrees, clearly past `Jog`'s ~8), keep active
+  knee lift (`swing_early` and `swing_ease` tuned, not zeroed) and match `Idle_To_Sprint` (2.5 to 3.0 m, 24 to 30
+  frames) to gameplay acceleration; check trunk pitch and knee drive on both bodies alongside `fluidity.py` and the
+  weapon carry tests (`test_pistol_carry_run.gd`, `test_sprint_feel.gd`). **Watch out for:** copying the fluidity
+  pass's `swing_early = 0` / `swing_ease = 1` override onto `Sprint` flattened thigh drive from ~81 to 64 degrees
+  while a 9.8 degree lean sat 2 degrees past `Jog`, and a 58-frame / 6.45 m `Idle_To_Sprint` scrubbed at 4.3x under
+  gameplay acceleration. **Seen:** gdstudio #1605, 2026-12-13, after playtesting found the sprint lacked forward
+  lean and drive.
 
 ## The set we will own {#set}
 

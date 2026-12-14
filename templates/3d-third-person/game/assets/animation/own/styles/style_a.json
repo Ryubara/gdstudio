@@ -93,8 +93,8 @@
    "Could not be done: the pelvis inside the old 60 to 90 mm with a low knee lift only; it goes 79 mm because the legs' own rise is counted by the centre of mass. The audit reads the planted sole on all its skin, the heel's too, which the shin drags; on the foot's own skin it is 2.4 (2.2 on the male)."
   ],
   "sprint": [
-   "200 steps a minute at 6.5 m/s, a foot down 22 % (133 ms), landing on the ball of the foot with the heel up, the heel drawn to the seat behind, the trunk 10 degrees forward. Shipped as gds/Sprint. Each side has its own numbers and its own timing: the right arm is held tighter with its shoulder lower and comes forward later, the right foot turns out more and its heel comes up later.",
-   "Could not be done: the forearm turned in across the chest as sprinters carry it (12 to 19 mm inside the chest on the Quaternius pair it was first tried on); it is turned 4 degrees out. A calf moves 70 degrees a frame faster in one frame as the foot leaves; the limit for the clip is declared at 80."
+   "200 steps a minute at 6.5 m/s, a foot down 22 % (133 ms), landing on the ball of the foot with the heel up, strong forward knee drive (72 to 78 degrees thigh peak) and vertical bounce (88.8 mm), the trunk 20.4 degrees forward (pelvis 12, chest 20) with active forward left-arm drive and a steadier weapon-carrying right arm. Shipped as gds/Sprint (reworked in gdstudio #1605). Each side has its own numbers and its own timing: the right arm is held tighter with its shoulder lower and comes forward later, the right foot turns out more and its heel comes up later.",
+   "Could not be done: the forearm turned in across the chest as sprinters carry it (12 to 19 mm inside the chest on the Quaternius pair it was first tried on); it is turned 4 degrees out. Removing style A's swing_early=0/swing_ease=1 dampening restores athletic knee drive while keeping speed change at 53.4 deg/frame (limit 72) and fluidity well below ual1/Sprint."
   ],
   "walk_left": [
    "Grounded: 1.2 m/s on the forward walk's 26-frame cycle; the hips stay turned 30 degrees toward the step, the open step is 0.72 m and the crossing foot lands 0.32 m past the other, in a lane 0.24 m ahead of it; the chest leans 2 degrees into the step, the forearm trails 1.5 frames and the chest 1.5.",
@@ -181,8 +181,8 @@
    "Could not be done: the lean inside 5 degrees (10.5, declared 12). A leg reaches 0.40 m behind the root, which holds about 3.5 m/s2; the clip peaks near 7. Tried: feet a full h a / g behind (0.8 m): half a metre out of reach."
   ],
   "idle_to_sprint": [
-   "Shipped as the recommendation until a letter is picked. 58 and 56 frames (left, right) over 6.45 m and six landings: contacts shorten from 7 frames to the sprint's 4 while the arms are at the sprint's swing from the third step.",
-   "Could not be done: the lean inside 5 degrees (15.1, declared 20): 6.5 m/s in 1.6 s is over 4 m/s2 on average with the feet no further than 0.40 m behind. The hips come down so the legs that push can reach the floor."
+   "Shipped as gds/Idle_To_Sprint (shortened in gdstudio #1605 to match gameplay sprint acceleration): 27 and 26 frames (left, right) over 2.98 m and three landings, driving forward into the 20.4-degree sprint lean with zero landing pop.",
+   "Could not be done: the lean inside 5 degrees (28.7, declared 32): reaching 6.5 m/s in 0.9 s averages over 7 m/s2 with the feet no further than 0.36 m behind. The sprint's own 20-degree forward lean now carries most of the visual drive without an exaggerated startup lurch."
   ],
   "walk_stop": [
    "Shipped as the recommendation until a letter is picked. 30 frames, the root at rest 6 frames in over 0.19 m: the striking foot plants and takes the stop, the other closes beside it on its standing place, the first settles back onto its own, and the trunk rocks 30 % past.",
@@ -356,17 +356,19 @@
  "sprint": {
   "left": {
    "toe_out": 2.0,
-   "arm_fore": 50.0,
-   "arm_back": 62.0,
-   "elbow": 88.0
+   "arm_fore": 69.0,
+   "arm_back": 45.0,
+   "elbow": 90.0
   },
   "right": {
    "toe_out": 6.0,
    "width": 0.056,
-   "arm_fore": 41.0,
-   "arm_back": 53.0,
-   "elbow": 93.0,
-   "arm_out": 15.0,
+   "arm_fore": 39.0,
+   "arm_back": 37.0,
+   "elbow": 94.0,
+   "elbow_live": 5.0,
+   "wrist_live": 2.0,
+   "arm_out": 16.0,
    "arm_twist": -9.0,
    "shrug": 3.5,
    "roll_out": 2.27,
@@ -380,10 +382,8 @@
   "head_turn_rest": 1.0,
   "head_tip_rest": 1.0,
   "pelvis_waves": 3,
-  "swing_early": 0.0,
-  "swing_ease": 1.0,
   "lean_live": 2.0,
-  "speed_limit": 45.0
+  "speed_limit": 72.0
  },
  "walk_back": {
   "left": {
