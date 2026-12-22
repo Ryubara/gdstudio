@@ -21,3 +21,7 @@ role = "game"
 # A paused repository offers no issue to start unless it is P-critical (docs/studio/starting-work.md#paused). Only the
 # maintainer sets or removes it; scheduled CI and nightlies keep running.
 paused = "by the maintainer on 2026-11-07, for kit work first"
+
+[repos.zombie-game]
+url = "https://github.com/Ryubara/zombie-game.git"
+role = "game"
