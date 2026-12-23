@@ -24,9 +24,6 @@ ANTIGRAVITY_WORKER_REQUIRED_TOOLS = {
 ANTIGRAVITY_VALID_TOOLS = ANTIGRAVITY_WORKER_REQUIRED_TOOLS | {
     "schedule",
     "generate_image",
-    "call_mcp_tool",
-    "list_resources",
-    "read_resource",
 }
 
 
