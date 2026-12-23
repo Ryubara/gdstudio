@@ -25,3 +25,7 @@ paused = "by the maintainer on 2026-11-07, for kit work first"
 [repos.zombie-game]
 url = "https://github.com/Ryubara/zombie-game.git"
 role = "game"
+
+[repos.oc-zombie]
+url = "https://github.com/Ryubara/oc-zombie.git"
+role = "game"
