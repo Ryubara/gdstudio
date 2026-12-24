@@ -371,6 +371,10 @@ fix counts as live -->
   counted as done when it merged: a flaky leak check (Deadnight #317) failed `main`'s CI three times, so the deploy job
   never ran and the site kept the old build. **Seen:** Deadnight #299, 2026-11-01 (fix: the report names the deployed
   commit and the probe run on the live URL).
+- **Approach:** Host a Godot 4 web export under any path beside the docs on one Pages site: the export is subpath-safe,
+  every fetch relative. **Watch out for:** prove it on the host that serves it: the boot and touch probes ran from the
+  subpath itself, not from the root. **Seen:** oc-zombie #11, 2026-12-23 (fix: the web export added to the Pages
+  deploy with the docs-home play link; the probes passed from the subpath).
 
 ## Browser probes {#browser-probes}
 

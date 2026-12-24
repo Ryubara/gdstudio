@@ -6,7 +6,9 @@ minutes). How it is started decides what it can build.
 - **`godot --headless --path <game> -s probe.gd`** (a `SceneTree` script) runs before the project's autoloads exist:
   any script in the chain that names one (`UIRouter`, `Audio`, a settings singleton) fails to compile, the error is
   `Identifier not found: <Autoload>` and the build dies inside `_init`. Fine for a navigation mesh or a scene that has
-  no autoload in it; useless for a night. The other way round: a class that `-s`
+  no autoload in it; useless for a night. A `-s` probe cannot instantiate the project's `main.tscn` either: its chain
+  names the autoloads that are not there yet, so the probe instantiates the sub-scene it needs directly (oc-zombie
+  #26, 2026-12-24, found by a red run). The other way round: a class that `-s`
   tools load (a game's player, its animation, holds and grips) must not name an autoload; find the service by its node
   (`get_tree().root.get_node_or_null(^"Audio")`) and `call` it.
 - **A `SceneTree` script's root is not in the tree in `_init` or `_initialize`.** `global_position` then reads the

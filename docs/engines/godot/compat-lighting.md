@@ -33,6 +33,11 @@ GPU ms are for the whole viewport, base scene = 0.044 (1080p) / 0.105 (2160p).
 | SSR, SDFGI | **no** (silently ignored) | 0.035 | 0.100 | no change in the image. |
 | Filmic + glow + fog + adjustments together | yes | 0.138 | 0.354 | roughly the sum. |
 
+- **Approach:** Probe Godot 4.7's Environment fog enum before assuming its modes: `FOG_MODE_EXPONENTIAL = 0` and
+  `FOG_MODE_DEPTH = 1`, with `fog_enabled` the master switch. **Watch out for:** the memory of sphere and linear fog
+  modes is stale for 4.7, so a rig written from it sets a mode that is not there. **Seen:** oc-zombie #17, 2026-12-24
+  (fix: the enum read from the engine before the night rig was set).
+
 ## Dynamic lights {#dynamic-lights}
 
 Extra lights on top of the three base lights, no shadows, 1.6 to 3 energy, range 9 to 12 m, spread over the lot.
@@ -73,6 +78,11 @@ Extra lights on top of the three base lights, no shadows, 1.6 to 3 energy, range
   screen dipped its cone under a roof, and an 85 degree spot of 10 m (a box 114 m wide) took a mesh 60 m away over the
   cap. **Seen:** Deadnight #830, #840, #852, 2026-11-03 (fix: range 5 to 4.6 m; yaw 0 with a pitch of the half-angle;
   cone 60 degrees).
+- **Approach:** Put a light beside the surface it is meant to catch, never inside solid geometry, and judge it on the
+  material that will carry it. **Watch out for:** a light inside a solid lights nothing outside it (its normals face
+  away): the tower's lamp placed inside the tower box read nothing from the yard; a floodlight at the base on the dark
+  material (albedo 0.22) never read its pool either, until both moved to the stone material. **Seen:** oc-zombie #17,
+  2026-12-24 (fix: the floodlight at the base, on the stone material; the capture showed the pool).
 
 ## Full-screen post shader {#full-screen-post-shader}
 

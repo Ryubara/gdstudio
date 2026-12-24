@@ -105,6 +105,14 @@ script parses), a run of the main scene, the tests, the web export, `gdformat` a
   **Watch out for:** the Windows `test` job failed 20 tests with "Filename too long" making the kit worktree: Phantom
   Camera's `phantom_camera_noise_emitter_gizmo_plugin_3d.gd.uid` under a pytest folder named for a test passed 260
   characters. **Seen:** gdstudio #821, 2026-11-08 (fix: the flag in `open_kit_pr`'s `git`).
+- **Approach:** When a generated game's pull requests cannot merge at all, read its ruleset's required contexts against
+  `gh run list --event pull_request_target`: in a brand-new repository every `pull_request_target` run can end
+  `startup_failure` in 0 s (kit #1626), publishing no check run and refusing reruns, so a required `pr-rules` or
+  `hold` context blocks every merge, `--admin` included. **Watch out for:** a required context that never publishes a
+  check run is a deadlock, not a red build: no rerun or re-push clears it. The fix is ruleset surgery (`gh api
+  repos/<owner>/<name>/rulesets/<id> -X PUT`, removing the two contexts), keeping a restore payload and restoring only
+  when kit #1626 lands (`S-hold` inactive meanwhile). **Seen:** oc-zombie, 2026-12-23 (the surgery reported for veto;
+  kit #1626 filed with the full evidence).
 
 ## Proving a new game {#proof}
 

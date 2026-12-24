@@ -63,7 +63,8 @@ scale them down. Godot's `ERROR` lines are printed and flagged: a capture with e
   afterwards. **Watch out for:** frame N is written after that step's script ran, so it already shows the change; the
   movie is the project's viewport size, and `--write-movie` with `--resolution 1280x720`, or a window resized from a
   script, still wrote 1920x1080 frames (Godot 4.7.2). **Seen:** Deadnight #442, 2026-11-01 (fix: `gds capture sheet`
-  and `clip` scale afterwards).
+  and `clip` scale afterwards); oc-zombie #15, 2026-12-23 (Movie Maker's frame N is the `_process` frame N+1: a
+  sample scheduled at a step reads a frame ahead).
 - **Approach:** Look at every spot's frame of a tour before believing it: give each spot the floor and collision a
   player would stand on (a hidden floor under every spot outside the room), and when comparing variants loop over full
   triples (name, player look, teammate look), print each run's looks in its log and read one picture of each run.
@@ -116,6 +117,24 @@ scale them down. Godot's `ERROR` lines are printed and flagged: a capture with e
 - **Approach:** In a tour, hold for the whole stage an action that is a held button by default (crouch, unless
   `crouch_toggle` is on), and release it to end the stage. **Watch out for:** the head tour tapped crouch, so its
   "crouched" stages filmed a standing body. **Seen:** gdstudio #1351 (PR #1395), 2026-11-12.
+- **Approach:** Pass `gds capture frames --scene` the `.tscn` path, and size `--seconds` to the capture script's beat
+  plan (its docstring's numbers). **Watch out for:** a `.gd` path silently recorded the project's main scene at
+  desktop size with no error, and `--seconds` shorter than the script's beats truncated the proof frames: `--seconds`
+  is an upper bound, so the frames a script schedules after it never exist. **Seen:** oc-zombie #17, 2026-12-24 (fix:
+  the scene path and the beat-matched seconds; the stills and films carried the proof).
+- **Approach:** Give a capture that steers the view a camera of its own, and pose it a stride ahead of the body, never
+  at the player's exact place. **Watch out for:** the rig's camera keeps the spawn's look state on a teleport (it cuts
+  position, not orientation, and the look state only moves with input); a camera at the player's exact position films
+  the inside of the mannequin's head (the rig is third-person); and `Character.facing` 0 is +Z (the model's look), so
+  a spawn-forward yaw differs from a model-facing yaw by 180 degrees. **Seen:** oc-zombie #15, 2026-12-23 (fix:
+  captures that steer the view got their own camera, the chew pattern).
+- **Approach:** Film a subject that is not in the level (a weapon on a stage, a horde cluster) through SubViewport side
+  cameras on a neutral stage, with a watchdog quit and an `await` at every coroutine call, and look at every frame of
+  the first pass. **Watch out for:** the follow camera cannot frame a subject that is not in the level and a teleport
+  does not re-cut it; level columns swallow cameras placed inside them (probe prop footprints headless); and the
+  build's own checks passing says nothing of the look: the first capture pass showed a pistol's grip panels in brass
+  (a palette-key typo, `B` for `K`) and the pistol taller than its frame is wide. **Seen:** oc-zombie, 2026-12-23
+  (the weapon-models blockout lane and the horde capture lane; fix: the capture loop re-shot both).
 
 ## sheet {#sheet}
 

@@ -183,6 +183,11 @@ player would see, and builds its situation the way the game does.
   42.45 s both ways); a control that "cannot" clear a pack became winnable once hurt bots learned to back off.
   **Seen:** Deadnight #673, 2026-11-02; Deadnight #693, 2026-11-03 (fix: static switches kept for A/B runs; the control
   judged inside the flare's window).
+- **Approach:** Await every coroutine a test calls, and see the test fail on the unfixed build before trusting it.
+  **Watch out for:** an assertion inside a coroutine the test never awaits runs never: the prone lane's first suite
+  proved nothing with the bug present; the fixed suite's claim is the player's health going down under an adjacent
+  zombie's swings (red first on main, "no blow landed: swings 9, health 100.0/100.0"; green after the aim change).
+  **Seen:** oc-zombie #22, 2026-12-24 (fix: the awaited suite with the stance set simulated).
 
 ## Tests that read shared data {#shared-data}
 

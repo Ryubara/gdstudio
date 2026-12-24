@@ -122,6 +122,14 @@ Blank `ui/probe/web_probe.gd` is 34 lines) rather than loosening the check.
   every player's page costs them bridge calls ([the bridge's
   calls](web-heap.md#test-hooks-cost-the-players-page-count-the-bridges-calls)). **Seen:** Deadnight,
   2026-11-01; Deadnight #907, 2026-11-04 (fix: the probe, then added only on `?probe`).
+- **Approach:** Let the probe say when the run is over (`dead`, latched from the player's `died` signal) and recover a
+  section through the game's own way back in (the game-over screen's Restart button, its place already a probe field),
+  running the section again so every check reads a player who is still alive. **Watch out for:** a smoke that assumes a
+  static world races any live system: since the markers moved inside, the runner's horde walked in and killed the idle
+  scenario player between the crouch and aim checks (two CI runs died; one won the same race once), a coin flip on
+  runner speed that no reordering avoids; the waits must end at the death instead of reading the paused tree's frozen
+  state. **Seen:** oc-zombie #10, 2026-12-23 (fix: the dead latch and the restart recovery; the checks, their order and
+  tolerances untouched, a clean run never restarts).
 
 | Topic | What we learned |
 | --- | --- |
@@ -209,6 +217,19 @@ A probe that passes on a night that never tested its case is worse than none. Ea
   the rest after the next one landed: four went stale (a Strike button that held `''`, a stick finger placed on what
   became the scoreboard, tablet snaps held to the phone's floors), and the game was right each time. **Seen:** Deadnight
   #1317, 2026-11-06 (fix: skip contextual buttons unless drawn, start the stick on free ground, leave the tablet out).
+- **Approach:** Make a smoke's windows grow in game time until the reading is seen, read the touch layer's places and
+  the scale fresh per section once they have stopped moving, and give a held verb a bounded retry with a diagnostic
+  (the finger's place against the probe's centre, the scale, the ticks). **Watch out for:** a page drawing a few
+  frames a second (CI's web job) let a frame outlast a wall-clock hold window: the melee hold read no hold at all
+  (`held=False`, `released=False` at 72 s) while the engine-level pin passed in the same run; the family reproduced
+  under 16x CPU throttling (a two-finger walk read 0.69 m of the 0.8 m a fixed window allowed). **Seen:** oc-zombie
+  #23, 2026-12-24 (fix: the hardening; 22/22 three times at CI config and at 5x and 16x throttling).
+- **Approach:** When a fault lives in the device's touch shape rather than the browser's, inject the events the
+  device's shell delivers through the engine's own input path (a capture film), not a CDP session. **Watch out for:**
+  a `touchEnd` for an id that never started is dropped by the browser, so the iOS mismatched-lift shape cannot be
+  synthesized in a Chromium web probe: a probe that "tested" it tested nothing; a `touchCancel` with no points (the
+  CDP system-gesture shape) does lift every finger, and is not a sticking source. **Seen:** oc-zombie #20, 2026-12-24
+  (fix: the recovery film injected the engine-shaped lift; the recovery suite's red-then-green cases pin it).
 
 ## Gates and timings on a shared runner {#gates}
 

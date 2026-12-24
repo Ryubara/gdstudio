@@ -134,6 +134,11 @@ Open pull requests come before new work: each one left open goes stale against `
   rerun. **Watch out for:** a third and fourth rerun on a mirror outage only queue more jobs, and the pull requests
   whose template job failed on the browser install stay red until each merges the fix: #1215, #1195 and #1218 after
   #1226. **Seen:** gdstudio #1224 (apt mirror DNS outage, fix PR #1226), 2026-11-11.
+- **Approach:** When a flake's fix has merged to `main`, rebase the flaked pull request onto it (`gds merge-main`)
+  before rerunning anything. **Watch out for:** a rerun replays the branch's own code: a re-roll of the flaked job
+  re-ran the unprotected gate and landed red one minute after the fix merged, because the branch predated it; the
+  rebased head inherits the fix, and runner noise can no longer red it. **Seen:** oc-zombie #13 on #19, 2026-12-23
+  (fix: the rebase onto the merged fix; the pull request merged after it).
 - **Approach:** A pull request that must take in another one's merge first (its numbers or its test assume that work
   on `main`) keeps auto-merge off until `gds merge-main` has brought that merge in and its checks ran on it; say so in
   the body. **Watch out for:** with auto-merge on, #1220 went green and landed before #1208 was on `main`, so the

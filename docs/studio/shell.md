@@ -58,6 +58,10 @@ A commit, a merge and a lint run are read whole, on their own, and the next step
   11-01 to 11-05; gdstudio #830, #875, #903, #1011, tether #31, 11-02 to 11-10; #1130, #1123, #1127 (16 pages),
   #1138, #1190, #1218, #1154, #1260, #1270, 11-11; #1356, #1266, #1360, #1415, 11-13; #1287, #1561, 11-14;
   #1569, 11-15.
+- **Approach:** Write a file that carries non-ASCII characters (an em-dash, an arrow) with the Edit/Write tools or a
+  script that names `utf-8`, never a PowerShell redirect or a default-encoding write. **Watch out for:** a pull
+  request body written through PowerShell's default encoding came back with every em-dash as mojibake and had to be
+  rebuilt clean. **Seen:** oc-zombie #24, 2026-12-24 (fix: the body rebuilt clean before the merge).
 
 ## Scripted edits {#scripted-edits}
 
