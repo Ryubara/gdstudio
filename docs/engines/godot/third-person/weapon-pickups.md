@@ -70,6 +70,13 @@ level's three meshes and the ring). The hold's cost is with [its section](#rifle
   `_ready`. **Watch out for:** `rifle_tour.gd` took `RifleHeld` in `_ready`, so after the change every frame of the tour
   printed a `SCRIPT ERROR` and nothing measured the hold, found only when the tour was run for the next round.
   **Seen:** gdstudio #889, 2026-11-10 (fix: `_rifle_out()` looks it up when the rifle is out).
+- **Approach:** Keep every weapon definition's `view` path 1:1 with its own hold node: a game adding guns that share a
+  hold scene gives each its own view node (`CarbineHeld`, `SweeperHeld`), and the kit's discovery suite (it equips
+  every armed `WeaponDef`) catches a shared one. **Watch out for:** `TwoHandHold.own_definition()` finds its
+  definition by a first-match scan of the loadout's slots for the definition whose `view` resolves to this hold, so two
+  definitions sharing a view path make the other gun's hold answer to the first: `_reach_now()` read 0 for every gun
+  but the first, and 34 assertions failed in CI. **Seen:** oc-zombie #6, 2026-12-23 (fix: the per-gun view nodes; the
+  discovery suite green).
 
 ### The rifle in both hands {#rifle-hands}
 

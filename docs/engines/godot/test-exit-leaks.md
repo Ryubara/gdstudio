@@ -139,6 +139,11 @@ exit, with the statics, fonts, textures and banks it reaches. `weapons/test_recu
   held `WeaponDef` (its `display_name`) every physics frame for its label and left 17 scripts (the UI, Phantom Camera
   and shake addons) and the variant pools alive at exit in five runs in a row, with no input at all; the same label fed
   by `weapon_changed` exited clean twice. The engine-side cause was not found. **Seen:** gdstudio #1255, 2026-11-11.
+- **Approach:** Judge a windowed capture's exit warnings by a control run of an untouched tour, not by the change
+  under test, and hold the proof bar at zero ERROR lines. **Watch out for:** every windowed capture of the game exited
+  with `WARNING: 7 RIDs of type "Texture" were leaked` while the change was clean: the untouched `level_tour`
+  reproduced the same 7, and the game's own windowed exit was clean. **Seen:** oc-zombie #15, 2026-12-23 (fix: the
+  control run cleared it; zero ERROR lines in all four captures).
 - **Approach:** Ask `ResourceLoader.exists(path)` before `load_threaded_request(path)` and treat a missing path as the
   failure it is. **Watch out for:** a request for a scene that is not there printed two engine errors and left one
   `RefCounted` behind at exit (`1 ObjectDB instance was leaked`), which the suite's summary does not carry and CI's
@@ -198,6 +203,20 @@ exit, with the statics, fonts, textures and banks it reaches. `weapons/test_recu
   servers have shut down, so a run that fired one pooled projectile ended with `RID allocations of type JoltShape3D,
   DummyMesh, DummyMaterial, DummyShader were leaked at exit`, one of each cached look. **Seen:** gdstudio #887,
   2026-11-10 (`Projectile`'s shared mesh, shape and paints).
+- **Approach:** Free a pool's parked bodies when its owner leaves the tree (`_exit_tree` -> `pool().clear()`) and read
+  the addon's own order before editing tests: `scene_runner` wraps the runner in `auto_free`, the per-test `gc()` frees
+  the runner, its PREDELETE frees the scene and the pool, all before `orphan_monitor_stop()`. **Watch out for:** GdUnit
+  exits 101 when `total_orphan_count() > 0` (orphans are on by default and CI's `set -o pipefail` fails on it), and
+  parked pool bodies are churn in every suite that stands the world up; suite-hook suites (the scene lives across
+  tests) still need the opt-out. **Seen:** oc-zombie #4, 2026-12-23 (fix: the spawner's `_exit_tree` clears the pool;
+  full runs then ended at 0 orphans).
+- **Approach:** A test that is not about a live system opts it out (removes it from the system's group right after the
+  scene enters the tree, before the first frame) or stands its prop beside the player instead of teleporting near the
+  system. **Watch out for:** the world's adoption is `call_deferred` with a per-tick retry, so once a driver has
+  adopted the system, removal no longer helps; and teleporting near the AI section wakes its spawners, which park the
+  bodies they prewarm out of the tree, orphan nodes to every test watching the level while it stands. **Seen:**
+  oc-zombie #4 and #13, 2026-12-23 (fix: the spawner test's opt-out was its only edit; the popup's clearance case
+  stands a board by the player).
 
 ## The export leak is intermittent on CI {#the-export-leak-is-intermittent-on-ci}
 

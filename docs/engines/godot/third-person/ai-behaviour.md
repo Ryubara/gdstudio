@@ -144,6 +144,11 @@ What the stock tasks met once they ran in a body that moves, beside [Writing a t
   **Watch out for:** a push under the line walks at `least_walk_share` whatever its size, and the command's byte rounds
   a push of 0.45 down under it: the "slow walk" ran at 0.85 m/s ([the controller](character.md#controller)).
   **Seen:** gdstudio #968, 2026-11-11.
+- **Approach:** When a task needs a world reaction (a sound, a lookup, a clock), route it through the system that
+  already owns that wiring and keep only the task's own entry point in the task. **Watch out for:** the kit's contract
+  test refuses world reads (group lookups) inside `gameplay/ai/tasks/`: the chew wiring routed the gnaw through the
+  barrier's existing `hit_taken` wiring (the barrier owns the clock, the lookup and `play_chew`), and the task kept its
+  damage entry point. **Seen:** oc-zombie #9, 2026-12-23 (fix: the routing above; the contract suite green).
 
 ## What it costs {#cost}
 

@@ -27,6 +27,10 @@ what a window on a runner can judge in [Windowed GdUnit on a Linux runner](windo
   chunks that failed to compile as nights of round 1. **Seen:** Deadnight, 2026-11-01; Deadnight, 2026-11-03 (soak
   after `gds merge-main`); Deadnight, 2026-11-05 (`TouchStick`) (fix: import after the merge; a median of 1 is a
   crashed run; no `SHOT` line after a minute is stuck, not slow).
+- **Approach:** After restoring game files by copy (a baseline checkout, a kept game), wipe `.godot` and the build and
+  run a full fresh import before any export or suite. **Watch out for:** `Copy-Item` keeps the old mtime, so Godot's
+  incremental import treats the restored scripts as unchanged and the next incremental export packs stale or
+  parse-error scripts. **Seen:** oc-zombie, 2026-12-23 (fix: the wipe and the full import before the export).
 
 ## The command line {#command-line}
 
@@ -161,7 +165,8 @@ GdUnit4's scene runner sets the project's physics tick rate when it is made: a t
   way to tell which code); an outer `timeout 590` killed Godot while `| grep | head` still exited 0 and left an empty
   log; a relative log name landed in the worktree; `| tail` and `| sed` hide the exit code and buffer. **Seen:**
   Deadnight #991, 2026-11-04; Deadnight, 2026-11-04 (fix: `grep -c "Overall Summary"` must print 1, else the run is
-  repeated alone; `git status` after a killed command).
+  repeated alone; `git status` after a killed command); oc-zombie #22, 2026-12-24 (a background run's completion was
+  judged from its log tail while a 600 s timeout had killed it mid-soak).
 - **Approach:** Read the log above the exit line before judging a GdUnit run: 100 is failed tests, 101 warnings, 103
   headless not supported, 104 Godot version not supported, 105 a script error while discovering the tests (a test or a
   script it loads does not parse). **Watch out for:** exit 105 was filed as "a crash or a stop, not measured further"
@@ -193,6 +198,13 @@ GdUnit4's scene runner sets the project's physics tick rate when it is made: a t
   the last 30 lines of GdUnit's output for one that fails, `--godot-args=--verbose` included, so a suite's `print` lines
   and the leak list never reach you. **Seen:** gdstudio PR #1470 (the numbers) and PR #1501 (the leak lines),
   2026-11-14.
+- **Approach:** Size a CI job's `timeout-minutes` from the measured seconds of its whole job on the slowest runner
+  (import, every suite, setup), not a round number, and re-measure when the suite grows. **Watch out for:** the game
+  template's 20-minute `godot` cap killed the first CI with the suite halfway through (186 of ~370 suites in 19.3 min,
+  all PASSED; the full suite needs ~38-40 min on a 2-core runner), and a game that raised its cap twice as its suite
+  grew (one run was cancelled at 45m18s) reads as a broken build, not a limit too small. **Seen:** gdstudio #1625,
+  2026-12-24 (fix: the template's cap raised to 45 in #1625's step 1; oc-zombie #3 and #7, 2026-12-23, the game-side
+  raises).
 
 ## Before the push {#before-the-push}
 
@@ -304,6 +316,14 @@ jobs, and on a desktop other agents load. Read its number as the runner's as muc
   process id cannot tell that spread from a candidate ruler's, and pooling them hides which one moved. **Seen:**
   gdstudio #1534 (PR #1538), 2026-11-14 (`ai_cost_bench.gd` keeps a `pid` field; no candidate ruler beat the physics
   ruler over 100 runs).
+- **Approach:** When a gate judges a real-time-derived quantity (the AI director's microsecond budgets), resample it on
+  a trip: re-run in fresh headless processes up to a bound, pass on the first green sample, and fail at once on
+  everything else; keep the fault-injection teeth, so a real regression trips every sample. **Watch out for:** the AI
+  keeps counters across a process, so a replay is a fresh start with the same seed, and the real-time budgets make a
+  variable 2-core runner diverge from the locally pinned interleaving: a single-run `stuck_share` gate measured runner
+  noise (1.05 % at t=120, then 14.19 % at t=20) while the suite was green in isolation 3/3 with six agents running the
+  project in parallel. **Seen:** oc-zombie #13 and #19, 2026-12-23 (fix: the bounded resample with first-green
+  selection; the selection logic unit-tested, the fault-injection suite run single).
 
 ## Running more than one {#parallel}
 

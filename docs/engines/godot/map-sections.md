@@ -43,3 +43,8 @@ section 43. The only parts that move are the pathing section's door and its two 
   link's stretch begins and the floor ends ahead (`RouteWalker`). **Watch out for:** a path query marks only a link's
   first point as the link's (`path_types` of `[0, 1, 0, 0]` across a gap), so a walker that waited for two marked
   points never jumped and fell into the gap. **Seen:** gdstudio #885, 2026-11-10.
+- **Approach:** Key a reach or escape fixture's geometry by a name prefix (`Floor`), never by an exact node name, so a
+  mesh split into tiles keeps the fixture's intent. **Watch out for:** the fixtures keyed the floor by its exact node
+  names; when the floor became five tiles every tile read as a wall, and every prop on the floor faulted as "in reach
+  of a wall" while the body standing on it read as "stood on a boundary wall". **Seen:** oc-zombie #17, 2026-12-24
+  (fix: the three fixtures keyed on the `Floor` prefix; the reach and escape suites re-run green in isolation).

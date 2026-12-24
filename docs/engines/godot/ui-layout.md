@@ -84,6 +84,13 @@ that come and go, the search and the stick had no home -->
   the constant moved the first-run hint over the cards; a fingertip-high tag in a bottom-anchored column made it 128
   units taller and put the challenge card over it. **Seen:** Deadnight #1284, #1280, 2026-11-05; Deadnight #1286,
   2026-11-05 (fix: the ring is kept clear by its edges; the tag went to the weapon strip's row).
+- **Approach:** Pin a derived button scene's sizes against its base scene's `custom_minimum_size`, and sweep a cluster
+  against the neighbours that own a band at every phone size. **Watch out for:** a button scene's
+  `custom_minimum_size` (170) silently clamps a derived scene's offset-designed 150 px sizes: the buttons rendered 170
+  and grew toward their corner anchor until the overrides pinned 150; and the touch layout's ammo card owns the
+  y 320-550 band at every phone size, so the cluster's top row moved to the left column (clearing the card by 90-117
+  px at every canvas width) after the layout suite's parts-vs-buttons sweep caught the first shape, 4 red of 162.
+  **Seen:** oc-zombie #23, 2026-12-24 (fix: the overrides pin 150; the sweep stays the judge).
 
 ## Phones {#phones}
 

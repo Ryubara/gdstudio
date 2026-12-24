@@ -457,3 +457,16 @@ so the editor shows the controls even when `show_mode` hides them in the game.
   button, never for a mouse, and switches `Input.emulate_mouse_from_touch` off while it shows. Buttons are 170 canvas
   pixels (122 are 44 points on a 390-point-high phone); the export's `head_include` sets `viewport-fit=cover` and
   `touch-action: none`.
+- **Approach:** Treat a web export's touch index as untrustworthy on iOS: free the stick on a lift that happens where
+  the stick finger was or when every press is matched by a release, take the stick over on a move-zone touch-down when
+  no older press is unmatched, match an unknown-index drag by position, and release the stale push first. **Watch out
+  for:** the base gates the stick on a single `_stick_finger` slot cleared only on an index-matched finger-up, and iOS
+  web exports report unstable indices (godot#95941 and #94346 open, the HashMap fix #94899 unmerged, no fix in 4.7.2):
+  one missed lift leaves the stick dead for the session while look and buttons keep working, and the last push's
+  move/sprint actions stay pressed (10.62 m of phantom drift with no finger down). **Seen:** oc-zombie #20, 2026-12-24
+  (fix: the layer counts every touch and trusts position over index).
+- **Approach:** Keep a HUD part's touch zone out of the thumb rests: zone sources are checked before buttons and the
+  stick, so the natural left-thumb corner belongs to the stick alone. **Watch out for:** weapon slots parked in the
+  bottom-left corner ate it: a touch at 8%,90% walked 0.00 m while 15%,80% walked 7.06 m, and pressing the slots with
+  the pistol equipped showed nothing. **Seen:** oc-zombie #20 and #23, 2026-12-24 (fix: the slots moved to the
+  top-left stack on the touch layout; the rework keeps the corner for the stick).

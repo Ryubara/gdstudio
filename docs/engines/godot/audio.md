@@ -35,6 +35,12 @@ a capture) then reports leaked `AudioStreamPlayback` objects and streams, at ran
 Before `quit()`, wait on the mixer, not on time: poll `AudioServer.get_time_since_last_mix()` once per frame and count
 each fall, until about four mixes have landed (with a poll cap).
 
+- **Approach:** Branch on the player type with `is`: in Godot 4.7 `AudioStreamPlayer` and `AudioStreamPlayer3D` are
+  siblings (both extend `Node`; there is no common player base), so a helper or test that handles players casts to
+  each type it means. **Watch out for:** a cast to the assumed base class compiles as a parse error or dies on a Nil
+  access, and the suite's own cast hid the assumption: the points-tick lane found it via a red run. **Seen:**
+  oc-zombie #26, 2026-12-24 (fix: the suite branches per player with `is` and reads each player `as` its own type).
+
 ## The templates' buses and AudioSettings {#template-buses}
 
 <!-- new section: the sections above are Deadnight's own buses and service; nothing said what a game made

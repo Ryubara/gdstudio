@@ -104,6 +104,15 @@ way in only if there is floor behind it: the way from its spawn to a point 1.5 m
 line. Deadnight's second map had a window over a stairwell whose dead walked 10 m outside to the next window; a path to
 a far room passed it.
 
+- **Approach:** Prove a way in with a chain of probes that each peels one layer: blocked sight rays, then the named
+  blocker geometry between the old markers and the player, then an inside-cover artifact (a geometry-only ray passes a
+  spot that is INSIDE a crate), then the navigation gap; fix with marker placement alone and prove it end to end at
+  ground level. **Watch out for:** a marker's eye line to the spawn must be clear under the hardened query
+  (`hit_from_inside`, so a marker inside cover fails) and every candidate spot displacement-verified with a spawned
+  body (the first west candidate sat inside a crate and pushed the zombie into its shadow). **Seen:** oc-zombie #7,
+  2026-12-23 (fix: the two markers moved to open ground; the walk-in probe closed 8.9 to 1.1 m and the player's health
+  dropped 100 to 85).
+
 ### P7. The way the dead come in stays true as the map opens {#p7-the-way-the-dead-come-in-stays-true-as-the-map-opens}
 
 As doors are bought, the spawn pool grows; if the new spawns are bare ground, the arrival read of P6 erodes area by area.
@@ -251,6 +260,14 @@ listed with its verdict (by design, or a finding). Deadnight's start-room counte
 the lot's plaza container against its end wall, reached from a crate: 0 blows on its back edge (#855). The dead walk
 at a night's pace (2.4 m/s): a probe that put them down with no speed never closed in. The sweep tests fail on any
 standing place over the reach, not only on leaving the map.
+
+- **Approach:** List the player's own spawn among the standable tops the roost probe puts the player on, and judge
+  every face by its connecting edges, not its existence: a top with a navigation face but no edge from the ground is a
+  camp spot the dead can see and never reach. **Watch out for:** the kit's template carries the gap: its own player
+  spawns on a dais whose top has no connecting edge (the raw path from the ground ends 4.5 m short), from whose edge
+  the player is past the swing reach, and the navigator drops unreachable goals (`go_to` returns false), so the dead
+  guard their markers instead. **Seen:** oc-zombie #7, 2026-12-23 (the kit-side gap noted for the maintainer: a re-bake
+  with a connecting climb setting, or a navigator/task change for goals on unconnected faces).
 
 ### P16. The camera fits where the body goes {#p16-the-camera-fits-where-the-body-goes}
 
